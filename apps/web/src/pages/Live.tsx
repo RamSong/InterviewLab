@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUp, AudioLines, BookOpen, Check, Clock3, Code2,
-  MessageSquare, Mic, Pencil, Sparkles, Square, Volume2, X,
+  Keyboard, MessageSquare, Mic, Pencil, Sparkles, Square, Volume2, X,
 } from 'lucide-react'
 import { dimensionNames, type Analysis, type Dimensions, type InterviewSessionDto, type Meta, type PublicSettingsView } from '@interviewlab/shared'
 import { api } from '../lib/api'
@@ -209,6 +209,8 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const immersive = config.interaction === 'immersive'
   const [retaking, setRetaking] = useState(false)
   const micButton = useRef<HTMLButtonElement>(null)
+  const [inputMode, setInputMode] = useState<'text' | 'voice'>(config.interaction === 'voice' ? 'voice' : 'text')
+  const [editingVoice, setEditingVoice] = useState(false)
   const [draft, setDraft] = useState('')
   const [codeOpen, setCodeOpen] = useState(false)
   const [code, setCode] = useState('')
@@ -247,6 +249,12 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     if (feedback.current) feedback.current.scrollTop = 0
   }, [session.version])
 
+  const captions = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = captions.current
+    if (panel) panel.scrollTop = recording && draft ? panel.scrollHeight : 0
+  }, [draft, recording, session.version, pane])
+
   if (!current || session.status !== 'in_progress') return null
 
   async function submit(action: Action, spoken?: string) {
@@ -264,6 +272,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
         ...(action === 'answer' && { answer: response, isRevision: Boolean(pending) }),
       })
       if (!active.current) return
+      setEditingVoice(false)
       setDraft('')
       setCode('')
       setCodeOpen(false)
@@ -319,24 +328,39 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     : answer ? `实时输入 · ${answer.length} 字` : '等待作答'
   const coachDot = busy ? 'amber' : recording || dirty || analysis ? '' : 'muted'
   const micDisabled = Boolean(busy) || (audio.speaking && !settings.tts.autoInterrupt)
-  const editor = <form className="composer-box" onSubmit={event => { event.preventDefault(); void submit('answer') }}>
-    <textarea className="composer-textarea" ref={input} value={draft} aria-label="我的回答" readOnly={locked}
-      placeholder={pending ? '修改并重新提交本轮回答…' : '输入你的回答…'}
+  function dictate() {
+    // Each ASR update replaces the transcript of this recording only.
+    const base = draft
+    void audio.toggleMic(text => setDraft(base + text))
+  }
+  const waveform = <div className={`voice-visualizer ${audio.mic === 'listening' ? 'listening' : ''}`} aria-hidden="true">
+    {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ height: 6 + i * 7 % 20, animationDelay: `${i % 7 * 0.11}s` }} />)}
+  </div>
+  const voice = inputMode === 'voice'
+  const draftField = <textarea className={voice ? 'composer-textarea voice-dock-editor' : 'composer-textarea'}
+      onFocus={() => setEditingVoice(voice)} onBlur={() => setEditingVoice(false)}
+      ref={input} value={draft} aria-label={voice ? '语音转写内容（可修改）' : '我的回答'} readOnly={locked}
+      placeholder={voice ? '可直接修改转写内容…' : pending ? '修改并重新提交本轮回答…' : '输入你的回答…'}
       onKeyDown={event => {
         if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
         event.preventDefault()
         if (!event.repeat) void submit('answer')
       }}
       onChange={event => setDraft(event.target.value)} />
+  const limit = answer.length > 5500 && <div className={oversized ? 'live-limit live-danger' : 'live-limit'} role="status">
+    {answer.length} / 6000{oversized && '，请精简回答后再提交'}
+  </div>
+  const editor = <form className="composer-box" onSubmit={event => { event.preventDefault(); void submit('answer') }}>
+    {draftField}
     {codeOpen && <textarea value={code} className="composer-code" aria-label="附带代码" readOnly={locked}
       placeholder="补充伪代码或架构要点…" onChange={event => setCode(event.target.value)} />}
-    {answer.length > 5500 && <div className={oversized ? 'live-limit live-danger' : 'live-limit'} role="status">
-      {answer.length} / 6000{oversized && '，请精简回答后再提交'}
-    </div>}
+    {limit}
     <div className="composer-bar">
+      <button type="button" className="btn btn-sm btn-ghost" disabled={locked} onClick={() => setInputMode('voice')}
+        title="切换到语音面板" aria-label="语音面板"><AudioLines />语音面板</button>
       {settings.asr.enabled && <button type="button" disabled={micDisabled} aria-label={micLabel} title={micLabel}
         className={recording ? 'btn btn-sm btn-danger-outline' : 'btn btn-sm btn-ghost'}
-        onClick={() => void audio.toggleMic(text => setDraft(draft + text))}>
+        onClick={dictate}>
         {recording ? <Square /> : <Mic />}<span className="mic-label">{micLabel}</span>
       </button>}
       {coach && <button className="btn btn-sm" type="button" aria-expanded={codeOpen} disabled={locked}
@@ -350,6 +374,40 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
       </div>
     </div>
   </form>
+
+  const voiceDock = <div className="voice-dock">
+    <div className="voice-dock-top">
+      <span className="voice-dock-status" role="status">
+        <span className={`status-dot ${recording ? '' : 'muted'}`} />
+        {busy ? status : recording ? micStatus : !settings.asr.enabled ? '语音识别已关闭，可切回文字模式。'
+          : draft.trim() ? '可修改文字或继续语音补充，确认后提交' : '点击麦克风开始语音回答'}
+      </span>
+      <span className="tabular">{progress}</span>
+    </div>
+    {((!draft && !editingVoice) || recording) && waveform}
+    {(draft || editingVoice) && draftField}
+    {code && <div className="live-limit">已附代码，切回文字模式可修改</div>}
+    {limit}
+    <div className="voice-controls">
+      <button type="button" className="btn btn-sm" disabled={locked} onClick={() => setInputMode('text')}>
+        <Keyboard />文字模式
+      </button>
+      {settings.tts.enabled && !pending && <button type="button" className="btn btn-sm" disabled={locked}
+        title={reading} aria-label={reading} onClick={audio.speaking ? audio.silence : audio.speak}>
+        {audio.speaking ? <Square /> : <Volume2 />}
+      </button>}
+      <button type="button" className={`btn live-mic ${recording ? 'btn-danger-outline' : 'btn-primary'}`}
+        disabled={micDisabled || !settings.asr.enabled} onClick={dictate}>
+        {recording ? <Square /> : <Mic />}{recording ? micLabel : draft.trim() ? '继续语音补充' : '语音回答'}
+      </button>
+      {dirty && <div className="composer-send-group">
+        <span className="composer-shortcut">Shift + Enter 换行</span>
+        <button type="button" className="btn btn-primary btn-sm" disabled={locked || oversized} onClick={() => void submit('answer')}>
+          <ArrowUp />{busy === 'answer' ? '提交中…' : pending ? '重新评估本轮' : '提交回答'}
+        </button>
+      </div>}
+    </div>
+  </div>
 
   const reviewing = Boolean(pending && !retaking)
   const narration = audio.speaking ? '面试官正在语音提问…'
@@ -368,18 +426,18 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     })
   }
 
+  const liveCaption = reviewing ? pending : draft
   const stage = immersive && <div className="immersive-stage">
+    <div className="immersive-left">
     <div className={`sim-wave-emblem ${audio.speaking || busy ? 'active' : ''}`} aria-hidden="true">
       <span /><span /><span /><span /><span />
     </div>
     <strong>{meta.interviewers[config.interviewerId]?.name ?? 'AI 面试官'}</strong>
     <span className="pill">{progress} · 沉浸模式</span>
     <div role="status">{narration}</div>
-    <div className={`voice-visualizer ${audio.mic === 'listening' ? 'listening' : ''}`} aria-hidden="true">
-      {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ height: 6 + i * 7 % 20, animationDelay: `${i % 7 * 0.11}s` }} />)}
-    </div>
+    {waveform}
     {!settings.asr.enabled && <div role="alert">请返回系统设置，开启语音识别后再使用沉浸模式。</div>}
-    {!settings.tts.enabled && <div role="alert">语音合成已关闭。可临时查看题面，或在系统设置中开启朗读。</div>}
+    {!settings.tts.enabled && <div role="alert">语音合成已关闭，可直接阅读字幕。</div>}
     {!reviewing && <div className="immersive-controls">
       {settings.asr.enabled && <button type="button" ref={micButton}
         className={`btn btn-lg live-mic ${recording ? 'btn-danger-outline' : 'btn-primary'}`}
@@ -397,10 +455,19 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     {reviewing && analysis && <button className="mobile-coach-banner" onClick={() => setPane('coach')}>
       本轮评估 {analysis.totalScore} 分 · 查看诊断 <ArrowRight />
     </button>}
-    <details key={session.version} className="immersive-caption">
-      <summary>临时查看题面字幕</summary>
-      <p>{current.question}</p>
-    </details>
+    </div>
+    <div className="immersive-captions" ref={captions} tabIndex={0} role="region" aria-label="实时字幕">
+      <div>
+        <span>{current.followUp ? '面试官追问' : '面试官'}</span>
+        <p className="immersive-question-text">{current.question}</p>
+      </div>
+      <div>
+        <span>我的回答</span>
+        <p className={`immersive-answer-text ${liveCaption ? '' : 'is-empty'}`}>
+          {liveCaption || (recording ? '正在转写你的语音…' : '开始作答后，这里会显示语音转写。')}
+        </p>
+      </div>
+    </div>
   </div>
 
   return <section className="live" aria-label={coach ? '实时指导' : '完整模拟'}>
@@ -416,7 +483,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     {error && <div className="live-error" role="alert">{error}
       <button className="btn btn-sm btn-ghost" aria-label="关闭提示" onClick={() => setError('')}><X /></button>
     </div>}
-    <div className={coach ? 'live-body live-split' : 'live-body live-simulation'} data-pane={pane}>
+    <div className={`live-body ${coach ? 'live-split' : 'live-simulation'}${immersive ? ' is-immersive' : ''}`} data-pane={pane}>
       {coach && <div className="segmented live-tabs" role="group" aria-label="切换面板">
         <button className={pane === 'chat' ? 'seg-btn selected' : 'seg-btn'} aria-pressed={pane === 'chat'} onClick={() => setPane('chat')}>面试对话</button>
         <button className={pane === 'coach' ? 'seg-btn selected' : 'seg-btn'} aria-pressed={pane === 'coach'} disabled={recording} onClick={() => setPane('coach')}>
@@ -456,8 +523,8 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
           </button>}
         </div>
         <div className={coach ? 'coach-composer' : undefined}>
-          {coach && (busy || recording) && <div className="live-status" role="status">{status}</div>}
-          {editor}
+          {coach && !voice && (busy || recording) && <div className="live-status" role="status">{status}</div>}
+          {voice ? voiceDock : editor}
         </div>
         </>}
       </section>

@@ -144,18 +144,24 @@ function CoachingPreview({ position }: { position: Meta['positions'][string] }) 
 export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
   const coaching = mode === 'coaching'
   const [advanced, setAdvanced] = useState(false)
-  const [positionId, setPosition] = useState(profile.positionId)
+  const [positionId, setPosition] = useState(
+    Object.hasOwn(meta.positions, profile.positionId) ? profile.positionId : Object.keys(meta.positions)[0] ?? profile.positionId,
+  )
   const [interaction, setInteraction] = useState<'standard' | 'immersive'>('standard')
   const [candidateId, setCandidate] = useState(profile.candidateId)
   const [companyId, setCompany] = useState(profile.companyId)
-  const [interviewerId, setInterviewer] = useState(coaching ? 'coach' : 'tech-senior')
+  const [selectedInterviewer, setInterviewer] = useState(coaching ? 'coach' : 'tech-senior')
   const [strategyId, setStrategy] = useState('adaptive')
   const [projectSummary, setProject] = useState(profile.projectSummary)
   const strategy = meta.strategies.find((item) => item.id === strategyId)
   const company = meta.companies.find((item) => item.id === companyId)
   const candidate = meta.candidates.find((item) => item.id === candidateId)
   const position = meta.positions[positionId]
-  const interviewer = meta.interviewers[interviewerId]
+  const interviewers = Object.values(meta.interviewers).filter(
+    person => !person.positionIds?.length || person.positionIds.includes(positionId),
+  )
+  const interviewer = interviewers.find(person => person.id === selectedInterviewer) ?? interviewers[0]
+  const interviewerId = interviewer?.id ?? selectedInterviewer
   const roleLabel = coaching ? '选择训练岗位' : '选择面试岗位'
   const strategyControl = (
     <>
@@ -244,9 +250,6 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
           >
             <SlidersHorizontal className="icon" />
             <strong>高级选项</strong>
-            <span>
-              {candidate?.name} · {company?.name} · {interviewer?.name.split(' · ')[0]}
-            </span>
             <ChevronDown className="icon" />
           </button>
           <div className="advanced-panel" id="setup-advanced" hidden={!advanced}>
@@ -256,6 +259,7 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
               value={candidateId}
               onSelect={setCandidate}
             />
+            {candidate && <p className="option-hint">{candidate.desc}</p>}
             <Segments label="目标企业类型" options={meta.companies} value={companyId} onSelect={setCompany} />
             {company && (
               <p className="option-hint">
@@ -265,7 +269,7 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
             <div className="field-group">
               <div className="field-label">面试官角色</div>
               <div className="grid-2">
-                {Object.values(meta.interviewers).map((person) => (
+                {interviewers.map((person) => (
                   <button
                     key={person.id}
                     className={`select-card ${interviewerId === person.id ? 'selected' : ''}`}
@@ -287,9 +291,7 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
           <div className="setup-footer">
             <div>
               <strong>{position?.name}</strong>
-              <span className="row-detail">
-                {coaching ? '每轮确认后继续' : interviewer?.name} · {strategy?.name}
-              </span>
+              {coaching && <span className="row-detail">每轮确认后继续 · {strategy?.name}</span>}
             </div>
             <button className="btn btn-primary btn-lg" disabled={busy} onClick={start}>
               {busy ? '正在创建…' : coaching ? '进入实时指导' : '开始完整模拟'}

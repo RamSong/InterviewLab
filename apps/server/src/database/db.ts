@@ -1,22 +1,69 @@
 import {DatabaseSync} from 'node:sqlite'
-import {readFileSync,mkdirSync} from 'node:fs'
-import {join,dirname} from 'node:path'
-import {z} from 'zod'
-import {MetaSchema,QuestionSchema,KnowledgeSchema,ProfileSchema,type ReportDto,type UserProfile} from '@interviewlab/shared'
+import {readFileSync,mkdirSync,realpathSync} from 'node:fs'
+import {dirname, isAbsolute, relative, resolve, sep} from 'node:path'
+import {
+  InterviewerMapSchema, KnowledgeIndexSchema, PositionBundleSchema, StrategiesBundleSchema,
+  ProfileSchema, type Meta, type PositionBundle, type Question, type ReportDto, type UserProfile,
+} from '@interviewlab/shared'
 import type {Env} from '../config/env'
 import {ensure} from '../errors'
 import type {State} from '../modules/interview.service'
 
-function catalog(dir:string){
- const read=(name:string)=>JSON.parse(readFileSync(join(dir,name+'.json'),'utf8'))
- const meta=MetaSchema.parse(read('roles')),questions=z.array(QuestionSchema).parse(read('questions')),knowledge=z.array(KnowledgeSchema).parse(read('knowledge'))
- const total=(items:{weight:number}[])=>items.reduce((n,r)=>n+r.weight,0)
- for(const p of Object.values(meta.positions))ensure(total(p.competencies)===100,'岗位权重无效 '+p.id)
- for(const q of questions){
-  ensure(total(q.rubric)===100 && q.knowledgeIds.length && q.knowledgeIds.every(k=>knowledge.some(i=>i.id===k)),'题目权重或关联无效 '+q.id)
-  for(const p of q.positionIds)ensure(meta.positions[p]?.competencies.some(c=>c.id===q.competencyByPosition[p]),'题目能力映射无效 '+q.id)
- }
- return {meta,questions,knowledge}
+type LoadedPosition = Omit<PositionBundle, 'questions'> & { questions: Question[] }
+
+export function catalog(dir: string) {
+  const root = realpathSync(dir)
+  function readJson(file: string): unknown {
+    const path = file.replaceAll('\\', '/')
+    ensure(!/^(?:\/|[a-z]:)/i.test(path), '知识文件必须使用相对路径 ' + file)
+    function inside(target: string) {
+      const rel = relative(root, target)
+      ensure(rel && rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel), '知识文件路径越界 ' + file)
+      return target
+    }
+    const target = inside(realpathSync(inside(resolve(root, path))))
+    return JSON.parse(readFileSync(target, 'utf8'))
+  }
+  const index = KnowledgeIndexSchema.parse(readJson('index.json'))
+  const interviewers = InterviewerMapSchema.parse(readJson(index.interviewersFile))
+  const strategies = StrategiesBundleSchema.parse(readJson(index.strategiesFile))
+  const byPosition: Record<string, LoadedPosition> = Object.create(null)
+  const positions: Meta['positions'] = Object.create(null)
+  const ids = new Set<string>()
+  const total = (items: { weight: number }[]) => items.reduce((sum, item) => sum + item.weight, 0)
+  const registered = new Set(index.positions.map(p => p.id))
+  ensure(registered.size === index.positions.length, '清单中岗位 ID 重复')
+  for (const entry of index.positions) {
+    if (!entry.enabled) continue
+    const { position, knowledge, questions } = PositionBundleSchema.parse(readJson(entry.file))
+    const { id } = entry
+    ensure(position.id === id, '清单与岗位 ID 不一致 ' + entry.file)
+    ensure(total(position.competencies) === 100, '岗位权重无效 ' + id)
+    const local = new Set(knowledge.map(k => k.id))
+    for (const item of [...knowledge, ...questions]) {
+      ensure(!ids.has(item.id), '知识或题目 ID 重复 ' + item.id)
+      ids.add(item.id)
+    }
+    const normalized = questions.map(q => {
+      ensure(total(q.rubric) === 100, '题目权重无效 ' + q.id)
+      ensure(q.knowledgeIds.length && q.knowledgeIds.every(k => local.has(k)), '题目必须引用本岗位知识 ' + q.id)
+      ensure(position.competencies.some(c => c.id === q.competencyId), '题目能力映射无效 ' + q.id)
+      return { ...q, positionIds: [id], competencyByPosition: { [id]: q.competencyId } }
+    })
+    positions[id] = position
+    byPosition[id] = { position, knowledge, questions: normalized }
+  }
+  const bundles = Object.values(byPosition)
+  ensure(bundles.length, '清单至少需要一个启用岗位')
+  for (const [key, person] of Object.entries(interviewers)) {
+    ensure(key === person.id, '面试官 ID 不一致 ' + key)
+    ensure(!person.positionIds || person.positionIds.every(id => registered.has(id)), '面试官引用了未知岗位 ' + key)
+  }
+  for (const id of Object.keys(positions)) {
+    ensure(Object.values(interviewers).some(p => !p.positionIds?.length || p.positionIds.includes(id)), '岗位缺少可用面试官 ' + id)
+  }
+  const meta: Meta = { positions, interviewers, ...strategies }
+  return { index, meta, byPosition, questions: bundles.flatMap(b => b.questions), knowledge: bundles.flatMap(b => b.knowledge) }
 }
 export class Store {
  readonly db:DatabaseSync

@@ -1397,7 +1397,7 @@ body:has(.drawer-open) { overflow: hidden; }
 .setup-options { min-width: 0; container-type: inline-size; }
 .advanced-toggle {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 9px;
   width: 100%;
@@ -1408,8 +1408,6 @@ body:has(.drawer-open) { overflow: hidden; }
   border-top: 1px solid var(--border-subtle);
   cursor: pointer;
 }
-.advanced-toggle span { color: var(--text-muted); font-size: 12px; text-align: right; }
-.advanced-toggle:hover span { color: var(--text); }
 .advanced-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .advanced-panel { padding-top: 4px; }
 .coaching-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 4px; }
@@ -1465,8 +1463,6 @@ body:has(.drawer-open) { overflow: hidden; }
 @container (max-width: 450px) {
   .coaching-role-item { grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
   .coaching-role-item .pill { display: none; }
-  .advanced-toggle { grid-template-columns: auto 1fr auto; gap: 4px 8px; }
-  .advanced-toggle span { grid-row: 2; grid-column: 1 / -1; text-align: left; }
   .setup-options .setup-footer .btn { width: 100%; }
   .setup-options .seg-btn { padding-inline: 7px; }
   .setup-options .advanced-panel .grid-2 { grid-template-columns: minmax(0, 1fr); }

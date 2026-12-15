@@ -5,9 +5,8 @@ import type {Store} from '../database/db'
 const filter=z.object({positionId:z.string().optional(),type:z.string().optional(),q:z.string().max(256).default('')})
 const includes=(text:string,query:string)=>text.toLowerCase().includes(query.toLowerCase())
 function forPosition(store:Store,position?:string){
- const questions=store.assets.questions.filter(q=>!position||q.positionIds.includes(position))
- const linked=new Set(questions.flatMap(q=>q.knowledgeIds))
- return {questions,knowledge:store.assets.knowledge.filter(i=>!position||linked.has(i.id))}
+ if (position === undefined) return { questions: store.assets.questions, knowledge: store.assets.knowledge }
+ return store.assets.byPosition[position] ?? { questions: [], knowledge: [] }
 }
 export function retrieve(store:Store,query:string,preferred:string[],position?:string,limit=3):Citation[]{
  return forPosition(store,position).knowledge.map(item=>{

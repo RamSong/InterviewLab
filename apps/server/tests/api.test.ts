@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {cpSync,writeFileSync,mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {buildApp} from '../src/app'
 import {loadEnv} from '../src/config/env'
 import {Settings} from '../src/config/settings'
-import {Store} from '../src/database/db'
+import {catalog,Store} from '../src/database/db'
+import {progress} from '../src/modules/users.routes'
 import {MASK,RuntimeSettingsSchema} from '@interviewlab/shared'
 const env=()=>loadEnv(process.cwd(),{DATABASE_PATH:':memory:',TENCENTCLOUD_SECRET_ID:'test-global',TENCENTCLOUD_SECRET_KEY:'test-secret',INTERVIEWLAB_LLM_API_KEY:'private-env-key'})
 function client(app:Awaited<ReturnType<typeof buildApp>>,initial=''){
@@ -92,4 +93,106 @@ test('both interview modes preserve standard and immersive interaction across a 
   }
   assert.equal((await call('/interviews', config)).config.interaction, 'standard')
   await call('/interviews', { ...config, interaction: 'unknown' }, 400)
+})
+
+
+test('position bundles isolate questions, knowledge and preferred retrieval hits', async t => {
+  const settings = env()
+  const assets = catalog(settings.knowledge)
+  const app = await buildApp(settings)
+  t.after(() => app.close())
+  const { call } = client(app)
+  const enabled = assets.index.positions.filter(p => p.enabled).map(p => p.id)
+  assert.deepEqual(Object.keys((await call('/meta')).positions), enabled)
+  const asIds = (rows: { id: string }[]) => rows.map(row => row.id)
+  const preferredIds = ['kb-java-star', 'kb-fe-star', 'kb-ai-star']
+  for (const id of ['java-backend', 'web-frontend', 'ai-algorithm']) {
+    const bundle = assets.byPosition[id]
+    const questions = await call('/questions?positionId=' + id)
+    const knowledge = await call('/knowledge?positionId=' + id)
+    assert.deepEqual(asIds(questions), asIds(bundle.questions))
+    assert.deepEqual(asIds(knowledge), asIds(bundle.knowledge))
+    for (const q of questions) {
+      assert.deepEqual(q.positionIds, [id])
+      assert.deepEqual(q.competencyByPosition, { [id]: q.competencyId })
+      for (const k of q.knowledgeIds) assert.ok(asIds(knowledge).includes(k))
+    }
+    const local = preferredIds.filter(k => asIds(knowledge).includes(k))
+    assert.equal(local.length, 1)
+    assert.deepEqual(asIds(await call('/retrieve', { positionId: id, preferredIds })), local)
+  }
+  assert.deepEqual(asIds(await call('/retrieve', { preferredIds })).sort(), [...preferredIds].sort())
+  assert.deepEqual(asIds(await call('/knowledge')), asIds(assets.knowledge))
+  assert.deepEqual(asIds(await call('/questions')), asIds(assets.questions))
+  assert.deepEqual(await call('/knowledge?positionId=constructor'), [])
+})
+
+function tempCatalog() {
+  const settings = env()
+  const dir = mkdtempSync(join(tmpdir(), 'il-catalog-'))
+  cpSync(settings.knowledge, dir, { recursive: true })
+  const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8'))
+  const write = (name: string, data: unknown) => writeFileSync(join(dir, name), JSON.stringify(data))
+  return { settings: { ...settings, knowledge: dir }, dir, read, write, clean: () => rmSync(dir, { recursive: true, force: true }) }
+}
+
+test('catalog rejects foreign references, duplicate ids, invalid weights and escaping paths', t => {
+  const { dir, read, write, clean } = tempCatalog()
+  t.after(clean)
+  const path = 'positions/web-frontend.json'
+  const original = read(path)
+  for (const id of ['kb-mysql-bplus', 'missing']) {
+    const b = structuredClone(original)
+    b.questions[0].knowledgeIds = [id]
+    write(path, b)
+    assert.throws(() => catalog(dir), /本岗位知识/)
+  }
+  const b = structuredClone(original)
+  b.questions[0].rubric[0].weight++
+  write(path, b)
+  assert.throws(() => catalog(dir), /题目权重/)
+  b.position.competencies[0].weight++
+  write(path, b)
+  assert.throws(() => catalog(dir), /岗位权重/)
+  original.knowledge[0].id = 'kb-mysql-bplus'
+  write(path, original)
+  assert.throws(() => catalog(dir), /ID 重复/)
+  const index = read('index.json')
+  index.interviewersFile = '..\\outside.json'
+  write('index.json', index)
+  assert.throws(() => catalog(dir), /路径越界/)
+})
+
+test('optional interviewer restrictions and disabled default position', async t => {
+  const { settings, read, write, clean } = tempCatalog()
+  t.after(clean)
+  const people = read('interviewers.json')
+  people.architect.positionIds = ['web-frontend']
+  people.hr.positionIds = []
+  write('interviewers.json', people)
+  const index = read('index.json')
+  index.positions.find((p: {id: string}) => p.id === 'java-backend').enabled = false
+  write('index.json', index)
+  const app = await buildApp(settings)
+  try {
+    const { call } = client(app)
+    assert.equal((await call('/dashboard')).count, 0)
+    assert.equal((await call('/progress')).count, 0)
+    await call('/interviews', config, 400)
+    await call('/interviews', { ...config, positionId: 'ai-algorithm', interviewerId: 'architect' }, 400)
+    await call('/interviews', { ...config, positionId: 'web-frontend', interviewerId: 'architect' })
+    await call('/interviews', { ...config, positionId: 'ai-algorithm', interviewerId: 'hr' })
+  } finally { await app.close() }
+})
+
+test('legacy project answers map to the current position for weak-topic practice', t => {
+  const store = new Store(env())
+  t.after(() => store.db.close())
+  const turns = ['q-common-proj-01', 'q-fe-proj-01'].map((questionId, i) => ({
+    questionId, title: '项目', analysis: { totalScore: 50 + 20 * i },
+  }))
+  t.mock.method(store, 'reports', () => [{ turns, config: {}, dimensions: {}, durationSec: 60 }])
+  const result = progress(store, 'test', 'web-frontend')
+  assert.deepEqual(result.weakTopics, [{ questionId: 'q-fe-proj-01', positionId: 'web-frontend', title: '项目', score: 60 }])
+  assert.equal(turns[0].questionId, 'q-common-proj-01')
 })

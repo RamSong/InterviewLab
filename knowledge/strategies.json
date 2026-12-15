@@ -1,0 +1,77 @@
+{
+  "candidates": [
+    {
+      "id": "intern",
+      "name": "在校生 / 实习",
+      "difficultyDelta": -1,
+      "desc": "侧重计算机基础、核心概念与学习潜力"
+    },
+    {
+      "id": "new-grad",
+      "name": "应届生 / 校招",
+      "difficultyDelta": 0,
+      "desc": "兼顾基础原理、项目理解与常见场景分析"
+    },
+    {
+      "id": "junior",
+      "name": "在职 / 初级研发（1-3年）",
+      "difficultyDelta": 1,
+      "desc": "侧重业务落地、线上问题排查与工程规范"
+    },
+    {
+      "id": "mid",
+      "name": "在职 / 中级工程师（3-5年）",
+      "difficultyDelta": 1.5,
+      "desc": "侧重复杂模块设计、性能优化与方案权衡"
+    },
+    {
+      "id": "senior",
+      "name": "资深 / 技术骨干（5年+）",
+      "difficultyDelta": 2,
+      "desc": "侧重系统架构演进、高可用治理与跨团队技术决策"
+    }
+  ],
+  "companies": [
+    {
+      "id": "big-tech",
+      "name": "大型互联网企业",
+      "focus": "高并发、底层原理与边界条件",
+      "pace": "紧凑深入"
+    },
+    {
+      "id": "startup",
+      "name": "初创全栈团队",
+      "focus": "快速落地、全链路排查与业务理解",
+      "pace": "务实灵活"
+    },
+    {
+      "id": "foreign",
+      "name": "外企技术团队",
+      "focus": "代码规范、系统设计思维与沟通协作",
+      "pace": "开放平等"
+    },
+    {
+      "id": "enterprise",
+      "name": "传统软件企业",
+      "focus": "稳定性、工程规范与数据库设计",
+      "pace": "稳健扎实"
+    }
+  ],
+  "strategies": [
+    {
+      "id": "adaptive",
+      "name": "自适应渐进式",
+      "desc": "根据实时得分动态升降难度，回答浅则深挖原理，回答好则进阶挑战"
+    },
+    {
+      "id": "deep-dive",
+      "name": "压力深挖式",
+      "desc": "高频连环追问边界条件与项目细节，模拟大厂高强度技术面"
+    },
+    {
+      "id": "foundation",
+      "name": "基础夯实式",
+      "desc": "覆盖核心考点广度，答错时自动降级引导，适合考前查漏补缺"
+    }
+  ]
+}

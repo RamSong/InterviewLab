@@ -1,0 +1,26 @@
+{
+  "title": "InterviewLab 面试官知识资产总清单",
+  "version": "2.0.0",
+  "interviewersFile": "interviewers.json",
+  "strategiesFile": "strategies.json",
+  "positions": [
+    {
+      "id": "java-backend",
+      "title": "Java 后端开发工程师",
+      "file": "positions/java-backend.json",
+      "enabled": true
+    },
+    {
+      "id": "web-frontend",
+      "title": "Web 前端开发工程师",
+      "file": "positions/web-frontend.json",
+      "enabled": true
+    },
+    {
+      "id": "ai-algorithm",
+      "title": "AI / Python 算法工程师",
+      "file": "positions/ai-algorithm.json",
+      "enabled": true
+    }
+  ]
+}

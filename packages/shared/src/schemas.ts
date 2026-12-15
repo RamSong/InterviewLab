@@ -24,13 +24,37 @@ export const TtsSchema=z.object({text:str.min(1).max(1800)})
 export const RetrievalSchema=z.object({query:str.max(7000).default(''),preferredIds:z.array(id).max(20).default([]),positionId:id.optional(),limit:z.int().min(1).max(20).default(3)})
 const named=z.object({id,name:id})
 const dict=<T extends z.ZodType>(item:T)=>z.record(id,item)
-export const MetaSchema=z.object({positions:dict(named.extend({shortName:id,description:str,tag:str,coreStack:z.array(str),competencies:z.array(named.extend({weight:z.number()})),defaultProject:str})),candidates:z.array(named.extend({difficultyDelta:z.number(),desc:str})),companies:z.array(named.extend({focus:str,pace:str})),interviewers:dict(named.extend({greeting:str,role:str,avatar:str,style:str,voiceType:z.number()})),strategies:z.array(named.extend({desc:str}))})
+export const MetaSchema=z.object({positions:dict(named.extend({shortName:id,description:str,tag:str,coreStack:z.array(str),competencies:z.array(named.extend({weight:z.number()})),defaultProject:str})),candidates:z.array(named.extend({difficultyDelta:z.number(),desc:str})),companies:z.array(named.extend({focus:str,pace:str})),interviewers:dict(named.extend({
+  greeting:str,role:str,avatar:str,style:str,voiceType:z.number(),
+  accent:str.optional(),followUpDepth:str.optional(),tonePrefix:dict(str).optional(),positionIds:z.array(id).optional()
+ })),strategies:z.array(named.extend({desc:str}))})
 export type Meta=z.infer<typeof MetaSchema>
 export const KnowledgeSchema=z.object({id,domain:str,title:str,source:str,version:str,keywords:z.array(str),summary:str,keyPoints:z.array(str)})
 export type Knowledge=z.infer<typeof KnowledgeSchema>
 export type Citation=Knowledge & {matchedKeywords:string[];score:number}
 export const QuestionSchema=z.object({id,positionIds:z.array(id),stage:str,type:str,difficulty:z.number(),title:str,question:str,knowledgeIds:z.array(id),competencyId:id,competencyByPosition:dict(id),isProjectQuestion:z.boolean().optional(),misconceptions:z.array(str),rubric:z.array(z.object({id,label:str,weight:z.number(),keywords:z.array(str)})),followUps:z.object({shallow:str,deep:str,wrong:str}),sampleAnswers:z.object({excellent:str,shallow:str,wrong:str})})
 export type Question=z.infer<typeof QuestionSchema>
+
+// Files describe one position. The loader adds the legacy API fields on import.
+const requiredText = str.min(1)
+export const KnowledgeIndexSchema = z.object({
+  title: requiredText, version: requiredText,
+  interviewersFile: requiredText, strategiesFile: requiredText,
+  positions: z.array(z.object({ id, title: requiredText, file: requiredText, enabled: on })).min(1),
+})
+export type KnowledgeIndex = z.infer<typeof KnowledgeIndexSchema>
+export const StrategiesBundleSchema = MetaSchema.pick({ strategies: true, candidates: true, companies: true })
+export type StrategiesBundle = z.infer<typeof StrategiesBundleSchema>
+export const InterviewerMapSchema = MetaSchema.shape.interviewers
+export type InterviewerMap = z.infer<typeof InterviewerMapSchema>
+export const PositionQuestionSchema = QuestionSchema.partial({ positionIds: true, competencyByPosition: true })
+export type PositionQuestion = z.infer<typeof PositionQuestionSchema>
+export const PositionBundleSchema = z.object({
+  position: MetaSchema.shape.positions.valueType,
+  knowledge: z.array(KnowledgeSchema).min(1),
+  questions: z.array(PositionQuestionSchema).min(1),
+})
+export type PositionBundle = z.infer<typeof PositionBundleSchema>
 const score=z.number().min(0).max(100)
 export const DimensionsSchema=z.object({correctness:score,depth:score,logic:score,communication:score,fit:score})
 export type Dimensions=z.infer<typeof DimensionsSchema>

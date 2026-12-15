@@ -1,0 +1,1246 @@
+{
+  "position": {
+    "id": "java-backend",
+    "name": "Java 后端开发工程师",
+    "shortName": "Java 后端",
+    "tag": "高并发 · 微服务 · 存储",
+    "description": "侧重 JVM 原理、并发编程、Spring 生态、MySQL/Redis 底层机制与高并发系统设计。",
+    "coreStack": [
+      "Java / JVM",
+      "Spring Boot",
+      "MySQL InnoDB",
+      "Redis",
+      "计算机网络",
+      "分布式系统"
+    ],
+    "competencies": [
+      {
+        "id": "java-core",
+        "name": "Java 语言与并发",
+        "weight": 25
+      },
+      {
+        "id": "spring",
+        "name": "Spring 后端框架",
+        "weight": 20
+      },
+      {
+        "id": "database",
+        "name": "数据库与缓存",
+        "weight": 25
+      },
+      {
+        "id": "cs-basic",
+        "name": "计算机基础",
+        "weight": 15
+      },
+      {
+        "id": "system-design",
+        "name": "系统设计与工程",
+        "weight": 15
+      }
+    ],
+    "defaultProject": "校园高并发抢课与秒杀系统：基于 Spring Boot + Redis Lua 扣减库存 + RabbitMQ 异步削峰 + MySQL 订单落库，解决超卖与缓存击穿问题，压测 QPS 达 3200。"
+  },
+  "knowledge": [
+    {
+      "id": "kb-mysql-bplus",
+      "domain": "数据库与存储",
+      "title": "MySQL InnoDB B+ 树索引原理",
+      "source": "MySQL 8.0 Reference Manual · Chapter 15",
+      "version": "MySQL 8.0+",
+      "keywords": [
+        "B+树",
+        "磁盘",
+        "IO",
+        "页",
+        "叶子节点",
+        "链表",
+        "范围查询",
+        "聚簇索引",
+        "树高",
+        "非叶子节点",
+        "二分"
+      ],
+      "summary": "InnoDB 默认页大小为 16KB。B+ 树非叶子节点仅存索引键与指针，单页可容纳上千子节点，使千万级数据树高维持在 3~4 层，极大减少随机磁盘 I/O；所有数据集中存储在叶子节点并通过双向链表连接，天然高效支持范围查询与排序。",
+      "keyPoints": [
+        "多路平衡树结构将树高控制在 3~4 层，显著降低磁盘 I/O 次数",
+        "非叶子节点不存完整行数据，单页扇出（Fan-out）更大",
+        "叶子节点通过双向链表串联，范围查询（BETWEEN / ORDER BY）无需回溯上层节点",
+        "查询路径稳定（每次都落到叶子节点），I/O 性能可预测"
+      ]
+    },
+    {
+      "id": "kb-redis-consistency",
+      "domain": "数据库与存储",
+      "title": "Redis 缓存与数据库一致性策略",
+      "source": "Redis Documentation · Caching Patterns",
+      "version": "Redis 7.x",
+      "keywords": [
+        "缓存",
+        "一致",
+        "双写",
+        "Cache Aside",
+        "删除缓存",
+        "延迟双删",
+        "Canal",
+        "binlog",
+        "消息队列",
+        "过期时间",
+        "TTL"
+      ],
+      "summary": "工程中常用 Cache-Aside 模式：先更新数据库，再删除缓存（而非更新缓存，避免并发写覆盖与无效计算）。为进一步降低并发读写导致的短暂不一致，可结合合理 TTL 兜底、延迟双删，或通过订阅 MySQL Binlog（Canal）+ MQ 异步重试删除缓存实现最终一致性。",
+      "keyPoints": [
+        "为什么“删缓存”优于“改缓存”：懒加载节省算力，降低并发覆盖脏数据概率",
+        "为什么“先更库再删缓”优于“先删缓再更库”：并发读写窗口期更小",
+        "极端失败兜底：结合 TTL 过期时间 + Binlog（Canal）/ MQ 异步重试保障最终一致",
+        "强一致场景权衡：分布式锁或直接走库，牺牲吞吐换一致性"
+      ]
+    },
+    {
+      "id": "kb-java-jmm",
+      "domain": "软件开发 · Java",
+      "title": "Java 并发与线程池核心机制",
+      "source": "OpenJDK JSR-133 & java.util.concurrent",
+      "version": "JDK 17 / 21",
+      "keywords": [
+        "线程池",
+        "corePoolSize",
+        "maxPoolSize",
+        "队列",
+        "拒绝策略",
+        "ThreadPoolExecutor",
+        "OOM",
+        "核心线程",
+        "非核心",
+        "CPU密集",
+        "IO密集"
+      ],
+      "summary": "ThreadPoolExecutor 按“核心线程 → 阻塞队列 → 最大线程 → 拒绝策略”顺序调度任务。生产环境避免使用 Executors 默认无界队列（易引发 OOM），应结合任务类型（CPU 密集约 N+1，IO 密集约 2N 或动态调参）显式配置有界队列与监控告警。",
+      "keyPoints": [
+        "执行顺序：corePoolSize → workQueue → maximumPoolSize → RejectedExecutionHandler",
+        "为什么禁止 Executors.newFixedThreadPool：无界队列堆积导致 OOM",
+        "四大拒绝策略（Abort/CallerRuns/Discard/DiscardOldest）及业务选型",
+        "参数调优：区分 CPU 密集与 IO 密集，并支持运行时动态调整"
+      ]
+    },
+    {
+      "id": "kb-jvm-gc",
+      "domain": "软件开发 · Java",
+      "title": "JVM 垃圾回收与堆内存诊断",
+      "source": "Oracle Java HotSpot VM Garbage Collection Tuning Guide · G1 Garbage Collector",
+      "version": "JDK 17 / 21",
+      "keywords": [
+        "JVM",
+        "GC",
+        "G1",
+        "GC Roots",
+        "可达性",
+        "堆",
+        "老年代",
+        "停顿",
+        "内存泄漏",
+        "分配速率",
+        "JFR"
+      ],
+      "summary": "GC 从根对象出发分析可达性。长期持有的强引用会让业务上已废弃的对象继续占用堆。判断泄漏时要比较可比负载下多轮回收后的存活量，并查明持有关系。",
+      "keyPoints": [
+        "线程栈中的活跃引用、已加载类的静态引用等可能构成从根到对象的引用路径。",
+        "G1 以 Region 划分堆，年轻代回收与混合回收覆盖的区域不同。",
+        "高分配速率会增加回收频率，回收后存活量持续增长才提示需要进一步调查对象滞留。",
+        "结合 GC 日志、JFR 与堆快照中的支配树和引用路径定位持有者。"
+      ]
+    },
+    {
+      "id": "kb-spring-ioc",
+      "domain": "软件开发 · Spring",
+      "title": "Spring IoC 容器与构造器注入",
+      "source": "Spring Framework Reference · The IoC Container, Dependencies and Configuration in Detail",
+      "version": "Spring Framework 6.x",
+      "keywords": [
+        "Spring",
+        "IoC",
+        "DI",
+        "Bean",
+        "构造器注入",
+        "接口",
+        "@Qualifier",
+        "@Primary",
+        "单元测试"
+      ],
+      "summary": "IoC 容器根据 Bean 定义创建对象、解析依赖并管理生命周期。通过构造器注入必要依赖，业务类能直接声明接口，测试时也能传入替身实现。",
+      "keyPoints": [
+        "使用组件扫描或 @Bean 注册实现。",
+        "单个构造器通常无需显式标注 @Autowired。",
+        "多个候选可用 @Qualifier 缩小范围，或以 @Primary 声明单值注入的优先候选。",
+        "构造器循环依赖通常需要重新划分职责。"
+      ]
+    },
+    {
+      "id": "kb-spring-aop",
+      "domain": "软件开发 · Spring",
+      "title": "Spring AOP 代理与声明式事务边界",
+      "source": "Spring Framework Reference · Proxying Mechanisms, Using @Transactional",
+      "version": "Spring Framework 6.x",
+      "keywords": [
+        "Spring",
+        "AOP",
+        "代理",
+        "自调用",
+        "事务",
+        "@Transactional",
+        "回滚",
+        "TransactionTemplate"
+      ],
+      "summary": "默认代理模式下，Spring 事务拦截器在调用经过代理时应用事务规则。目标对象内部通过 this 发起的调用不会再次经过该代理。",
+      "keyPoints": [
+        "JDK 动态代理基于接口，类代理通过子类实现拦截。",
+        "内部自调用不会单独触发被调方法上的事务配置，但可能仍处于外层事务中。",
+        "默认情况下，RuntimeException 和 Error 会触发回滚，受检异常需根据业务配置规则。",
+        "以独立 Bean 划定事务边界，或使用 TransactionTemplate 明确事务范围。"
+      ]
+    },
+    {
+      "id": "kb-java-atomic",
+      "domain": "软件开发 · Java",
+      "title": "Java 内存模型与并发更新的原子性",
+      "source": "Java Language Specification §17.4.5, Java SE API · AtomicInteger, LongAdder",
+      "version": "JDK 17 / 21",
+      "keywords": [
+        "JMM",
+        "volatile",
+        "happens-before",
+        "可见性",
+        "原子性",
+        "读改写",
+        "AtomicInteger",
+        "CAS",
+        "LongAdder",
+        "synchronized"
+      ],
+      "summary": "对 volatile 字段的写与后续对该字段的读之间存在 happens-before 关系。计数自增包含读取、计算和写回三个步骤，多个线程可能覆盖彼此的更新。",
+      "keyPoints": [
+        "独立的原子读写无法把整个复合操作合成一步。",
+        "单变量更新可用 AtomicInteger.incrementAndGet，跨字段约束通常要在同一临界区内维护。",
+        "LongAdder 分散写竞争，并发写入时 sum() 不保证原子快照。",
+        "并发测试可复现丢失更新，但一次正确结果无法证明线程安全。"
+      ]
+    },
+    {
+      "id": "kb-order-idempotency",
+      "domain": "系统设计与工程",
+      "title": "订单重试、幂等键与唯一约束",
+      "source": "RFC 9110 §9.2.2, MySQL 8.0 Reference Manual · PRIMARY KEY and UNIQUE Index Constraints",
+      "version": "HTTP · MySQL 8.0",
+      "keywords": [
+        "幂等",
+        "超时",
+        "订单",
+        "重试",
+        "唯一约束",
+        "事务",
+        "请求摘要",
+        "并发",
+        "重复提交"
+      ],
+      "summary": "网络超时时客户端无法仅凭超时判断订单是否创建。为同一业务操作绑定稳定的幂等键，服务端用持久化唯一约束和事务控制重复提交。",
+      "keyPoints": [
+        "同一操作的多次重试复用同一个键，独立操作使用新键。",
+        "按用户和操作限定键的范围，保存请求摘要以识别同键不同参数。",
+        "将幂等记录和订单写入纳入同一事务，唯一索引裁决并发竞争。",
+        "已成功时返回已有结果，仍在处理时可引导查询或稍后重试。"
+      ]
+    },
+    {
+      "id": "kb-java-https",
+      "domain": "Java 后端 · 网络",
+      "title": "网关终止 TLS 后的服务调用与连接复用",
+      "source": "RFC 8446、RFC 9525、JDK HttpClient API",
+      "version": "2.0.0",
+      "keywords": [
+        "网关",
+        "终止",
+        "卸载",
+        "证书链",
+        "主机名",
+        "会话密钥",
+        "下游",
+        "重新加密",
+        "mTLS",
+        "HttpClient",
+        "连接池",
+        "握手次数"
+      ],
+      "summary": "网关终止 TLS 后，每一跳都要单独判断加密与身份校验。复用客户端可以减少重复建连。",
+      "keyPoints": [
+        "客户端到网关的 TLS 会话在网关结束。",
+        "校验证书链和主机名，协商会话密钥保护数据。",
+        "内部连接按信任边界独立启用 TLS，双向认证可用 mTLS。",
+        "复用 HttpClient 实例，观察建连耗时和握手次数。"
+      ]
+    },
+    {
+      "id": "kb-java-tcp",
+      "domain": "Java 后端 · 网络",
+      "title": "Java 服务的 TCP 握手与接收队列",
+      "source": "RFC 9293、Linux listen(2) 与 accept(2)",
+      "version": "2.0.0",
+      "keywords": [
+        "SYN",
+        "ACK",
+        "序列号",
+        "半连接",
+        "全连接",
+        "accept",
+        "溢出",
+        "积压",
+        "线程池",
+        "队列长度",
+        "业务",
+        "提交",
+        "字节"
+      ],
+      "summary": "普通 TCP 握手由内核处理。已建立连接等待应用接收，业务处理还需独立观察。",
+      "keyPoints": [
+        "SYN、SYN+ACK、ACK 分别交换并确认两端初始序列号。",
+        "常规路径中握手未完成的请求和等待 accept 的连接分开管理。",
+        "对照监听队列、溢出计数、接收速率和线程池排队时间。",
+        "TCP 确认收到字节，业务提交依赖应用层证据。"
+      ]
+    },
+    {
+      "id": "kb-java-proj-arch",
+      "domain": "Java 后端 · 项目实践",
+      "title": "后端高并发项目的瓶颈定位",
+      "source": "InterviewLab 岗位案例（教学示例）",
+      "version": "2.0.0",
+      "keywords": [
+        "压测",
+        "QPS",
+        "P99",
+        "链路",
+        "慢查询",
+        "执行计划",
+        "索引",
+        "写入",
+        "缓存",
+        "一致性",
+        "回滚",
+        "错误率",
+        "降低",
+        "同等"
+      ],
+      "summary": "固定压测条件，用分段耗时定位瓶颈，兼顾存储成本和一致性。",
+      "keyPoints": [
+        "记录并发度、请求分布和尾延迟。",
+        "结合链路追踪、慢查询和执行计划排除其他因素。",
+        "比较索引写放大和缓存失效成本。",
+        "复测吞吐、延迟和错误率，保留回滚方案。"
+      ]
+    },
+    {
+      "id": "kb-java-star",
+      "domain": "Java 后端 · 团队协作",
+      "title": "后端服务拆分评审中的分歧",
+      "source": "InterviewLab 岗位案例（教学示例）",
+      "version": "2.0.0",
+      "keywords": [
+        "接口",
+        "订单",
+        "风险",
+        "分歧",
+        "维护",
+        "成本",
+        "压测",
+        "演练",
+        "超时",
+        "回滚",
+        "复盘",
+        "监控"
+      ],
+      "summary": "用 STAR 说明分歧、个人职责、验证行动和交付结果。",
+      "keyPoints": [
+        "说明服务边界与可靠性要求。",
+        "比较独立扩容和跨服务一致性成本。",
+        "用同口径压测和超时演练验证。",
+        "约定责任人、监控与回滚条件。"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-java-db-01",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "MySQL InnoDB 索引为什么采用 B+ 树？",
+      "question": "我们先看数据库底层：在 MySQL InnoDB 存储引擎中，为什么索引默认采用 B+ 树，而不是二叉树、红黑树或者哈希表？",
+      "knowledgeIds": [
+        "kb-mysql-bplus"
+      ],
+      "competencyId": "database",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "树高与磁盘 I/O 次数控制",
+          "weight": 30,
+          "keywords": [
+            "磁盘",
+            "IO",
+            "树高",
+            "高度",
+            "页",
+            "16KB",
+            "多路"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "非叶子节点只存键与指针，提高扇出",
+          "weight": 25,
+          "keywords": [
+            "非叶子",
+            "指针",
+            "不存数据",
+            "更多",
+            "扇出",
+            "容量"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "叶子节点双向链表，高效支持范围查询",
+          "weight": 25,
+          "keywords": [
+            "叶子",
+            "链表",
+            "范围",
+            "排序",
+            "ORDER",
+            "BETWEEN",
+            "顺序"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "对比哈希表/红黑树的局限性",
+          "weight": 20,
+          "keywords": [
+            "哈希",
+            "Hash",
+            "红黑树",
+            "二叉",
+            "等值",
+            "退化"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "你提到了树高和查询快，那能具体说说：同样存 1000 万行数据，B+ 树的非叶子节点不存完整行数据，这对单次磁盘页读取带来了什么直接好处？",
+        "deep": "回答得很透彻！再顺着 InnoDB 往下挖一步：聚簇索引和二级索引在查询时有什么区别？什么情况下会发生“回表”，又该怎么避免？",
+        "wrong": "这里有个小细节需要确认一下：B+ 树的非叶子节点其实并不保存完整的行记录。那你再想想，为什么磁盘数据库特别害怕树太高？"
+      },
+      "sampleAnswers": {
+        "excellent": "核心原因是减少磁盘 I/O 次数并兼顾范围查询。首先，相比二叉树或红黑树，B+ 树是多路平衡树，InnoDB 一页默认 16KB，非叶子节点只存主键和指针不存完整行数据，单页扇出极大，千万级数据树高也只需 3 到 4 层，最多三四次磁盘 I/O 就能定位数据。其次，所有完整数据都在叶子节点，且叶子节点之间用双向链表连接，做范围查询和排序时只需顺序扫描链表，比哈希表仅支持等值查询适用场景广得多。",
+        "shallow": "因为 B+ 树是平衡多路查找树，树高比较矮，查询速度比较快，而且叶子节点连在一起，所以 MySQL 用它来做索引。",
+        "wrong": "因为 B+ 树每个节点都存了完整的行数据，所以查到非叶子节点就能直接返回结果，不需要再往下查了，而且它比哈希表等值查询更快。"
+      },
+      "misconceptions": [
+        "把非叶子节点中的分隔键当成完整行记录。",
+        "把索引树高度等同于实际磁盘读取次数，忽略缓冲池命中和二级索引回表。"
+      ]
+    },
+    {
+      "id": "q-java-cache-02",
+      "stage": "场景与高并发设计",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "高并发下 Redis 缓存与 MySQL 数据不一致怎么解决？",
+      "question": "假设在秒杀或高频读写业务中，同时使用了 Redis 缓存和 MySQL 数据库。当数据发生更新时，你会采用什么策略保证缓存与数据库的一致性？为什么？",
+      "knowledgeIds": [
+        "kb-redis-consistency"
+      ],
+      "competencyId": "database",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "提出 Cache-Aside（先更新库再删除缓存）",
+          "weight": 30,
+          "keywords": [
+            "先更新",
+            "删缓存",
+            "删除缓存",
+            "Cache Aside",
+            "旁路"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释为何删除优于更新缓存",
+          "weight": 25,
+          "keywords": [
+            "覆盖",
+            "懒加载",
+            "无效",
+            "并发写",
+            "计算"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "考虑删缓存失败与最终一致兜底（TTL / Binlog / MQ）",
+          "weight": 25,
+          "keywords": [
+            "TTL",
+            "过期",
+            "Canal",
+            "binlog",
+            "MQ",
+            "消息队列",
+            "重试",
+            "延迟双删"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明强一致与吞吐量的工程权衡",
+          "weight": 20,
+          "keywords": [
+            "最终一致",
+            "强一致",
+            "锁",
+            "权衡",
+            "吞吐",
+            "并发"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果“先更新数据库，再删除缓存”这一步中，删除缓存因为网络抖动失败了，导致缓存里一直留着旧数据，你会怎么兜底？",
+        "deep": "很好，你提到了 Binlog 异步重试。那如果业务要求“写完立刻读必须强一致”，比如账户余额扣减，此时缓存策略应该怎么调整？",
+        "wrong": "如果先更新缓存再更新数据库，或者直接双写更新缓存，两个并发写请求乱序到达时很容易把旧值写进缓存。你可以再思考下“删除缓存”和“更新缓存”的区别。"
+      },
+      "sampleAnswers": {
+        "excellent": "常规高并发场景我会采用 Cache-Aside 策略，即先更新 MySQL，再删除 Redis 缓存。选择删除而非更新，一是因为懒加载避免冷数据无效计算，二是降低并发写乱序覆盖脏数据的概率。针对删缓存可能失败或极小概率读写并发不一致的问题，我会加上合理的 TTL 兜底，并引入 Canal 监听 MySQL Binlog 投递到 MQ 进行异步重试删除，保障最终一致性；若是资金类强一致场景，则会直接走库或加分布式读写锁，以吞吐换强一致。",
+        "shallow": "一般是用先更新数据库，再删除缓存的方法，或者给缓存设置一个过期时间，过期了就会重新从数据库查。",
+        "wrong": "直接每次修改数据时同时更新数据库和更新 Redis 缓存就行，只要写在一个方法里就不会出现数据不一致。"
+      },
+      "misconceptions": [
+        "认为同一个方法内的数据库和缓存写入具有跨系统原子性。",
+        "认为过期时间能保证写后立即读到新值。"
+      ]
+    },
+    {
+      "id": "q-java-conc-03",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "Java 线程池的核心参数与任务调度流程",
+      "question": "聊一聊 Java 中的 ThreadPoolExecutor。当一个新任务提交到线程池后，它的完整调度流程是什么？为什么规范里通常不推荐直接用 Executors 创建线程池？",
+      "knowledgeIds": [
+        "kb-java-jmm"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "准确说出四步调度顺序（核心→队列→最大→拒绝）",
+          "weight": 35,
+          "keywords": [
+            "核心线程",
+            "core",
+            "队列",
+            "最大线程",
+            "max",
+            "拒绝"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "指出 Executors 隐藏的无界队列 / 无限线程 OOM 风险",
+          "weight": 30,
+          "keywords": [
+            "OOM",
+            "无界",
+            "内存溢出",
+            "Integer.MAX",
+            "堆积"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "提及拒绝策略选型与 CPU/IO 密集型参数评估",
+          "weight": 20,
+          "keywords": [
+            "Abort",
+            "CallerRuns",
+            "CPU密集",
+            "IO密集",
+            "拒绝策略"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "工程实践意识（命名、监控、动态调参）",
+          "weight": 15,
+          "keywords": [
+            "监控",
+            "动态",
+            "命名",
+            "优雅关闭",
+            "告警"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "除了调度顺序，你在实际项目里是怎么估算 corePoolSize 和队列长度的？CPU 密集型和 IO 密集型有什么区别？",
+        "deep": "回答很完整！那如果在高负载下你希望触发拒绝策略时“既不丢任务、又能反向给上游限流”，你会选哪种内置策略？有什么潜在风险？",
+        "wrong": "注意一下顺序哦：线程池并不是核心线程满了就立刻创建非核心线程，而是会先放进阻塞队列里排队。"
+      },
+      "sampleAnswers": {
+        "excellent": "新任务提交后会依次经过：如果运行线程数小于 corePoolSize 直接创建核心线程；否则尝试进入阻塞队列 workQueue；队列满且线程数小于 maximumPoolSize 时创建非核心线程；若仍满则触发拒绝策略（如 AbortPolicy 或 CallerRunsPolicy）。不推荐 Executors 是因为 newFixedThreadPool 默认使用无界队列容易堆积引发 OOM，newCachedThreadPool 允许无限创建线程同样会耗尽内存。实践中应显式构造有界队列，结合 CPU 密集（约 N+1）或 IO 密集（约 2N）压测调优并接入队列告警。",
+        "shallow": "线程池有核心线程数、最大线程数和队列。任务来了先交给核心线程，不够就进队列，队列满了再建新线程。Executors 可能会 OOM。",
+        "wrong": "任务来了先创建核心线程，核心线程满了马上创建到最大线程数，最大线程数也满了才会放进等待队列里面。"
+      },
+      "misconceptions": [
+        "认为达到核心线程数后一定先扩容再入队。",
+        "忽略无界队列会让最大线程数很难发挥作用。"
+      ]
+    },
+    {
+      "id": "q-java-gc-04",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "如何判断 JVM 频繁 GC 是否由内存泄漏引起？",
+      "question": "一个使用 G1 的 Java 服务在流量稳定时出现频繁 GC，接口 P99 升高。你会如何区分短命对象分配过快和长期对象滞留，并验证判断？",
+      "knowledgeIds": [
+        "kb-jvm-gc"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "解释可达性及强引用导致的对象滞留",
+          "weight": 25,
+          "keywords": [
+            "GC Roots",
+            "可达",
+            "强引用",
+            "引用链"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "对齐 GC 日志与请求延迟",
+          "weight": 20,
+          "keywords": [
+            "停顿",
+            "GC 日志",
+            "P99",
+            "时间线"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "比较分配速率与回收后存活量",
+          "weight": 30,
+          "keywords": [
+            "分配速率",
+            "回收后",
+            "老年代",
+            "存活量"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "定位持有者并验证改动",
+          "weight": 25,
+          "keywords": [
+            "JFR",
+            "堆快照",
+            "支配树",
+            "压测",
+            "复测"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "对象已不用但仍在静态集合里，GC 会回收它吗？",
+        "deep": "只观察一轮 Young GC 后的老年代占用会有什么偏差？",
+        "wrong": "如果每次回收后堆都回到稳定基线，为什么仍可能频繁 GC？"
+      },
+      "sampleAnswers": {
+        "excellent": "我先对齐 GC 日志里的停顿时间与 P99 峰值，确认两者是否相关。若分配速率高但多轮可比回收后的存活量稳定，就用 JFR 查分配热点。若老年代在多轮混合回收后仍持续增长，我会在可控环境对比堆快照，通过支配树查大对象到 GC Roots 的强引用链。比如缓存未淘汰就会保留可达对象。修复后用相同负载复测存活量和停顿分位数。",
+        "shallow": "我会检查堆内存曲线和 GC 日志，看是否有大对象长时间占用内存。",
+        "wrong": "频繁 GC 就能确定发生了内存泄漏，把堆调大就可以解决。"
+      },
+      "misconceptions": [
+        "只看 GC 次数就断定泄漏。",
+        "把一次年轻代回收后的老年代占用当成全部存活对象大小。"
+      ]
+    },
+    {
+      "id": "q-java-ioc-05",
+      "stage": "框架深度原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "Spring IoC 如何为同一个接口选择实现？",
+      "question": "订单服务依赖通知接口，容器中同时注册了短信和邮件两个实现。如何让服务使用邮件实现，并在单元测试中替换它？这体现了怎样的控制反转？",
+      "knowledgeIds": [
+        "kb-spring-ioc"
+      ],
+      "competencyId": "spring",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明 IoC 的依赖创建与装配职责",
+          "weight": 25,
+          "keywords": [
+            "容器",
+            "IoC",
+            "创建",
+            "装配"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "使用接口与构造器注入",
+          "weight": 25,
+          "keywords": [
+            "构造器",
+            "构造函数",
+            "接口",
+            "注入"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "解决多个候选 Bean 的歧义",
+          "weight": 30,
+          "keywords": [
+            "@Qualifier",
+            "@Primary",
+            "限定符",
+            "候选"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "展示脱离容器的单元测试",
+          "weight": 20,
+          "keywords": [
+            "替身",
+            "Mock",
+            "单元测试",
+            "手动传入"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果订单服务直接 new 邮件实现，测试时换成记录调用的实现要改哪里？",
+        "deep": "另一个服务默认需要短信时，@Primary 和局部 @Qualifier 怎么搭配？",
+        "wrong": "如果两个实现都注册成 Bean，又没有任何限定信息，容器怎样确定唯一候选？"
+      },
+      "sampleAnswers": {
+        "excellent": "由 Spring 容器创建和装配 Bean，订单服务只声明通知接口这一依赖。通过构造器注入，在参数上标注 @Qualifier(\"email\")，让它与邮件实现的限定符匹配。如果多数调用都需要邮件，也可设置一个 @Primary 默认候选。单元测试里直接构造订单服务，传入记录调用的替身并断言收件人和内容，无需启动容器。",
+        "shallow": "把两个实现都交给 Spring 管理，再注入邮件服务。",
+        "wrong": "只要写了 @Autowired，Spring 就知道订单应该用邮件发送，不需要区分两个实现。"
+      },
+      "misconceptions": [
+        "把依赖注入等同于字段上的 @Autowired 注解。",
+        "认为同一接口的多个 Bean 会自动按业务语义选出唯一实现。"
+      ]
+    },
+    {
+      "id": "q-java-aop-06",
+      "stage": "框架深度原理",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "title": "为什么同类方法调用可能让 Spring 事务失效？",
+      "question": "默认 Spring AOP 代理模式下，无事务的 importBatch 通过 this.saveOne 调用同类中标有 @Transactional 的 public 方法。saveOne 写入后抛出运行时异常，数据却保留了。如何解释、修复和验证？",
+      "knowledgeIds": [
+        "kb-spring-aop"
+      ],
+      "competencyId": "spring",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "解释事务代理与拦截器的作用",
+          "weight": 25,
+          "keywords": [
+            "代理",
+            "拦截器",
+            "AOP"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "指出自调用绕过代理及事务边界",
+          "weight": 30,
+          "keywords": [
+            "自调用",
+            "this",
+            "绕过",
+            "外层事务"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "提出可执行的边界调整",
+          "weight": 25,
+          "keywords": [
+            "独立 Bean",
+            "拆分",
+            "TransactionTemplate",
+            "外部调用"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验证异常传播和回滚结果",
+          "weight": 20,
+          "keywords": [
+            "回滚",
+            "运行时异常",
+            "集成测试",
+            "查询"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "外部调用注入的 Bean 和通过 this 调用方法，调用路径有何区别？",
+        "deep": "如果批次允许部分成功，每条记录都应独立提交，你会怎样划分事务边界？",
+        "wrong": "类代理生成了子类，为什么目标对象内部的 this 调用仍可能绕过拦截？"
+      },
+      "sampleAnswers": {
+        "excellent": "事务拦截器需要调用经过代理才会生效。这里 this 自调用绕过了代理，外层也没有事务，写入可能已经自动提交。可以把 saveOne 拆到独立 Bean，由批处理服务调用注入的代理，也可以用 TransactionTemplate 明确包住单次写入。我会让运行时异常传出事务方法，用没有外围测试事务的集成测试触发异常，再独立查询确认记录已回滚。",
+        "shallow": "可能是同类调用影响了事务，可以把方法挪到另一个服务中。",
+        "wrong": "只要方法是 public 并加上注解，无论谁调用都会开启新事务。"
+      },
+      "misconceptions": [
+        "认为只要有事务注解，每次调用就一定创建新事务。",
+        "认为切换成类代理就能自动拦截所有内部自调用。"
+      ]
+    },
+    {
+      "id": "q-java-atomic-07",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "volatile 计数器为什么仍会丢失更新？",
+      "question": "两个线程各执行一万次 volatile int count 的 count++，主线程等待两者结束后读数却小于两万。请举例解释，并分别为严格递增编号和高并发统计选一个方案。",
+      "knowledgeIds": [
+        "kb-java-atomic"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "区分内存可见性与原子性",
+          "weight": 25,
+          "keywords": [
+            "可见性",
+            "原子性",
+            "happens-before"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "给出读改写交错实例",
+          "weight": 30,
+          "keywords": [
+            "同时读",
+            "读改写",
+            "写回",
+            "覆盖"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "为单进程严格递增编号选择原子操作",
+          "weight": 25,
+          "keywords": [
+            "AtomicInteger",
+            "incrementAndGet",
+            "加锁",
+            "synchronized"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明高并发累加的读取限制",
+          "weight": 20,
+          "keywords": [
+            "LongAdder",
+            "快照",
+            "分散",
+            "竞争"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "假设计数器是 7，两个线程都在对方写回前读到 7，最后可能是多少？",
+        "deep": "如果要同时检查库存上限和增加计数，分别使用两个原子变量会有何问题？",
+        "wrong": "每次读取都能看到最新写入，能防止两个线程在第一次写入前读到同一个值吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "volatile 提供可见性，但 count++ 的读改写整体没有原子性。两个线程可以同时读到 7，各自算出 8 并写回，后写覆盖前写。单进程、数值范围内要取得严格递增编号，可以用 AtomicInteger.incrementAndGet。高并发统计可以用 LongAdder 分散写竞争，但并发更新时 sum() 不是原子快照，不能直接用来发号。",
+        "shallow": "多个线程读写时会有竞争，我会用 synchronized 给自增操作加锁。",
+        "wrong": "volatile 能让自增变成原子操作，计数不足一定是主线程没等完。"
+      },
+      "misconceptions": [
+        "把可见性等同于复合操作的原子性。",
+        "使用 LongAdder.sum() 为并发请求分配唯一序号。"
+      ]
+    },
+    {
+      "id": "q-java-idem-08",
+      "stage": "场景与高并发设计",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "订单创建超时后，如何让重试避免重复下单？",
+      "question": "提交订单的 POST 请求超时，客户端自动重试，用户还可能再次点击提交。假设订单写入单个 MySQL 实例，你会如何设计协议和存储，让相同请求只创建一张订单？",
+      "knowledgeIds": [
+        "kb-order-idempotency"
+      ],
+      "competencyId": "system-design",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明超时歧义与客户端重试协议",
+          "weight": 25,
+          "keywords": [
+            "超时",
+            "幂等键",
+            "复用",
+            "同一个键"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "用数据库唯一约束裁决并发",
+          "weight": 30,
+          "keywords": [
+            "唯一约束",
+            "唯一索引",
+            "冲突",
+            "并发"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "保持订单和幂等记录的一致性",
+          "weight": 25,
+          "keywords": [
+            "事务",
+            "回滚",
+            "原子"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "处理结果重放和参数冲突",
+          "weight": 20,
+          "keywords": [
+            "请求摘要",
+            "参数",
+            "已有订单",
+            "返回原",
+            "查询"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "为什么客户端每次重试都生成新的请求编号不能消除重复订单？",
+        "deep": "如果创建订单后还要异步发送通知，数据库提交后服务立即宕机怎么办？",
+        "wrong": "两个请求同时查询都没看到订单，接下来如何保证只有一个插入成功？"
+      },
+      "sampleAnswers": {
+        "excellent": "超时可能发生在数据库提交之后。客户端为一次下单生成幂等键，重试或重复点击时复用。服务端对用户和幂等键建立联合唯一索引，把请求摘要、结果编号与订单放入同一事务。并发请求发生唯一键冲突时先结束失败事务，再查询已提交记录。同键相同参数返回已有订单，不同参数明确报冲突。若事务回滚，可以使用原键再次尝试。",
+        "shallow": "可以给每次操作加一个请求编号，再查数据库里有没有对应的订单。",
+        "wrong": "在前端禁用按钮，并在插入前先查一次数据库，就能保证重试和并发都不会重复。"
+      },
+      "misconceptions": [
+        "认为请求超时就意味着订单事务已回滚。",
+        "认为普通的先查询后插入可以排除并发竞态。"
+      ]
+    },
+    {
+      "id": "q-java-https-01",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "网关终止 TLS 后的服务调用与连接复用",
+      "question": "请求经 HTTPS 网关进入 Java 服务，再由 HttpClient 调用下游。哪几段连接受 TLS 保护？如何减少握手开销？",
+      "knowledgeIds": [
+        "kb-java-https"
+      ],
+      "competencyId": "cs-basic",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "划分连接边界",
+          "weight": 20,
+          "keywords": [
+            "网关",
+            "终止",
+            "卸载"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释身份与传输保护",
+          "weight": 30,
+          "keywords": [
+            "证书链",
+            "主机名",
+            "会话密钥"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "说明内部链路策略",
+          "weight": 30,
+          "keywords": [
+            "下游",
+            "重新加密",
+            "mTLS"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "解释复用及验证",
+          "weight": 20,
+          "keywords": [
+            "HttpClient",
+            "连接池",
+            "握手次数"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "网关到服务之间用的是什么协议？",
+        "deep": "下游连接频繁被关闭，你会看哪些超时配置？",
+        "wrong": "网关解密后再转发，哪一方持有下一段连接的密钥？"
+      },
+      "sampleAnswers": {
+        "excellent": "客户端验证网关证书链和主机名，协商会话密钥。TLS 在网关终止，内部转发和下游调用按需重新加密或采用 mTLS。我会共享 HttpClient，利用连接池并核对握手次数与延迟。",
+        "shallow": "网关负责 HTTPS，后端可以用连接池。",
+        "wrong": "外层是 HTTPS，所有下游都自动加密。"
+      },
+      "misconceptions": [
+        "把网关证书当成下游身份凭据。",
+        "认为每次新建客户端都能共享同一连接池。"
+      ]
+    },
+    {
+      "id": "q-java-tcp-02",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "Java 服务的 TCP 握手与接收队列",
+      "question": "Linux 上 Java 服务突发建连超时。三次握手和 accept 有何关系？如何区分连接队列积压与业务线程拥堵？",
+      "knowledgeIds": [
+        "kb-java-tcp"
+      ],
+      "competencyId": "cs-basic",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "描述双向序号确认",
+          "weight": 20,
+          "keywords": [
+            "SYN",
+            "ACK",
+            "序列号"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "区分两类队列",
+          "weight": 30,
+          "keywords": [
+            "半连接",
+            "全连接",
+            "accept"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "定位拥堵环节",
+          "weight": 30,
+          "keywords": [
+            "溢出",
+            "积压",
+            "线程池",
+            "队列长度"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "区分传输和业务状态",
+          "weight": 20,
+          "keywords": [
+            "业务",
+            "提交",
+            "字节"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "第三个报文确认了什么？",
+        "deep": "队列没有溢出但接口 P99 激增，你会如何继续排查？",
+        "wrong": "连接建立时业务线程一定已拿到请求吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "客户端发 SYN，服务端回 SYN+ACK，客户端 ACK 确认服务端序列号。握手期间看半连接，完成后看全连接队列等待 accept 的积压。我会对照监听溢出和线程池等待时间。收到字节的 ACK 无法证明业务已提交。",
+        "shallow": "三次握手后服务端处理请求，忙时可能排队。",
+        "wrong": "业务线程执行完订单才会发第三次 ACK。"
+      },
+      "misconceptions": [
+        "将 accept 视作第三次握手。",
+        "用 TCP 确认判断事务提交。"
+      ]
+    },
+    {
+      "id": "q-java-proj-01",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 4,
+      "title": "后端高并发项目的瓶颈定位",
+      "question": "请结合一次高并发或存储瓶颈，说明你如何定位慢请求、选择方案并验证收益。",
+      "knowledgeIds": [
+        "kb-java-proj-arch"
+      ],
+      "competencyId": "system-design",
+      "isProjectQuestion": true,
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "交代负载与延迟",
+          "weight": 20,
+          "keywords": [
+            "压测",
+            "QPS",
+            "P99"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "举证定位",
+          "weight": 30,
+          "keywords": [
+            "链路",
+            "慢查询",
+            "执行计划"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "权衡实现成本",
+          "weight": 30,
+          "keywords": [
+            "索引",
+            "写入",
+            "缓存",
+            "一致性"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "同口径验证",
+          "weight": 20,
+          "keywords": [
+            "回滚",
+            "错误率",
+            "降低",
+            "同等"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "慢请求主要在哪段等待？",
+        "deep": "写流量翻倍后如何验证选型仍然合理？",
+        "wrong": "两次测试的请求分布一致吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "订单查询压测在 800 QPS 时 P99 达 600 毫秒。我用链路追踪定位慢查询，执行计划显示扫描了大量历史订单。考虑到缓存一致性成本，我增加联合索引并检查写入开销。同等负载下 P99 降到 130 毫秒，错误率持平，灰度期间保留回滚方案。",
+        "shallow": "接口慢，加索引就好了。",
+        "wrong": "本地单次请求很快，说明线上容量肯定够。"
+      },
+      "misconceptions": [
+        "以平均延迟代替尾延迟。",
+        "忽略索引对写入的影响。"
+      ]
+    },
+    {
+      "id": "q-java-hr-01",
+      "stage": "综合行为与协作",
+      "type": "行为面试题",
+      "difficulty": 2,
+      "title": "后端服务拆分评审中的分歧",
+      "question": "团队对服务拆分或数据存储有分歧时，你怎样推动决定并承担上线风险？",
+      "knowledgeIds": [
+        "kb-java-star"
+      ],
+      "competencyId": "system-design",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "明确约束",
+          "weight": 20,
+          "keywords": [
+            "接口",
+            "订单",
+            "风险"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "复述分歧",
+          "weight": 30,
+          "keywords": [
+            "分歧",
+            "维护",
+            "成本"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "设计验证",
+          "weight": 30,
+          "keywords": [
+            "压测",
+            "演练",
+            "超时"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "落地共识",
+          "weight": 20,
+          "keywords": [
+            "回滚",
+            "复盘",
+            "监控"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "对方最担心什么？",
+        "deep": "如果压测推翻了你的观点，你会怎样推进？",
+        "wrong": "由谁判断上线后需要回滚？"
+      },
+      "sampleAnswers": {
+        "excellent": "订单接口改造时我负责评审。大家对拆分有分歧，一方要独立扩容，另一方担心一致性和维护成本。我安排压测和下游超时演练，发现瓶颈在报表读取。我们只拆读服务，明确监控和回滚条件，上线后复盘确认写入延迟保持稳定。",
+        "shallow": "大家开会讨论，最终按时上线。",
+        "wrong": "我资历更深，直接要求大家照做。"
+      },
+      "misconceptions": [
+        "把职级当作决策依据。",
+        "只说团队结果，遗漏个人行动。"
+      ]
+    }
+  ]
+}

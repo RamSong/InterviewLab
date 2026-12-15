@@ -12,13 +12,17 @@ type WithId={Params:{id:string}}
 export function interviewRoutes(app:FastifyInstance,store:Store,complete?:Context['complete']){
  const locks=new Set<string>()
  function context(owner:string,position:string):Context{
+  const bundle = store.assets.byPosition[position]
+  ensure(bundle, '该岗位不存在或已停用')
   const config=new Settings(store,owner).effective().llm
-  return {...store.assets,weakTopics:progress(store,owner,position).weakTopics,retrieve:(q,ids,p)=>retrieve(store,q,ids,p),complete:complete??((system,prompt)=>chatCompletionJson(config,system,prompt))}
+  return {meta:store.assets.meta,questions:bundle.questions,weakTopics:progress(store,owner,position).weakTopics,retrieve:(q,ids,p)=>retrieve(store,q,ids,p),complete:complete??((system,prompt)=>chatCompletionJson(config,system,prompt))}
  }
  app.post('/api/v1/interviews',async r=>{
   const cfg=CreateInterviewSchema.parse(r.body);validateProfile(store,cfg)
   const meta=store.assets.meta
-  ensure(Object.hasOwn(meta.interviewers,cfg.interviewerId)&&meta.strategies.some(s=>s.id===cfg.strategyId),'面试官或策略不存在')
+  const interviewer = Object.hasOwn(meta.interviewers, cfg.interviewerId) ? meta.interviewers[cfg.interviewerId] : undefined
+  ensure(interviewer && (!interviewer.positionIds?.length || interviewer.positionIds.includes(cfg.positionId)), '面试官不适用于该岗位')
+  ensure(meta.strategies.some(s => s.id === cfg.strategyId), '面试策略不存在')
   cfg.projectSummary??=store.profile(r.owner).projectSummary
   const state=create(cfg,context(r.owner,cfg.positionId));store.create(r.owner,state);return view(state)
  })

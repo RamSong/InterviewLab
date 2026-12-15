@@ -1,0 +1,656 @@
+{
+  "position": {
+    "id": "ai-algorithm",
+    "name": "AI / Python 算法工程师",
+    "shortName": "AI 算法",
+    "tag": "LLM · RAG · 深度学习",
+    "description": "侧重 Transformer 架构、RAG 检索增强、模型微调与推理优化、以及算法工程落地能力。",
+    "coreStack": [
+      "Python / PyTorch",
+      "Transformer / LLM",
+      "RAG & Embedding",
+      "LoRA 微调",
+      "推理加速",
+      "评测体系"
+    ],
+    "competencies": [
+      {
+        "id": "dl-basic",
+        "name": "深度学习与 Transformer",
+        "weight": 25
+      },
+      {
+        "id": "llm-rag",
+        "name": "LLM 应用与 RAG",
+        "weight": 25
+      },
+      {
+        "id": "python-eng",
+        "name": "Python 与工程落地",
+        "weight": 20
+      },
+      {
+        "id": "eval-opt",
+        "name": "评测与调优方法",
+        "weight": 15
+      },
+      {
+        "id": "research",
+        "name": "问题抽象与表达",
+        "weight": 15
+      }
+    ],
+    "defaultProject": "垂直领域学术问答 RAG 助手：采用 Hybrid Search（BM25 + BGE 向量检索）与 Cross-Encoder 重排，结合语义分块策略，将长文档问答幻觉率降低 34%。"
+  },
+  "knowledge": [
+    {
+      "id": "kb-ai-rag",
+      "domain": "人工智能 · LLM",
+      "title": "RAG 检索增强生成与幻觉抑制优化",
+      "source": "Lewis et al. & Production RAG Best Practices",
+      "version": "2025",
+      "keywords": [
+        "RAG",
+        "分块",
+        "Chunk",
+        "Embedding",
+        "向量",
+        "BM25",
+        "混合检索",
+        "重排",
+        "Rerank",
+        "幻觉",
+        "召回",
+        "精排"
+      ],
+      "summary": "高质量 RAG 的瓶颈往往在检索而非生成。生产级 RAG 通过文档清洗与语义分块（Semantic Chunking）、混合检索（稠密向量 + BM25 稀疏检索）、Cross-Encoder Rerank 重排序，以及在 Prompt 中强制引用溯源与拒答机制，显著提升准确率并抑制模型幻觉。",
+      "keyPoints": [
+        "文档预处理与分块策略：保留上下文重叠（overlap）与标题元数据，避免语义截断",
+        "混合检索（Hybrid Search）：结合语义向量召回与关键词 BM25，兼顾专有名词精确匹配",
+        "两阶段检索：先粗排高召回，再用 Cross-Encoder Rerank 精排提升 Top-K 相关性",
+        "生成约束与评测：要求模型仅基于引用作答，并用 Faithfulness / Recall 指标量化评估"
+      ]
+    },
+    {
+      "id": "kb-ai-transformer",
+      "domain": "人工智能 · 深度学习",
+      "title": "Transformer 自注意力机制与缩放因子",
+      "source": "Attention Is All You Need (Vaswani et al.)",
+      "version": "Core",
+      "keywords": [
+        "Attention",
+        "QKV",
+        "Softmax",
+        "梯度消失",
+        "sqrt",
+        "dk",
+        "方差",
+        "多头",
+        "位置编码",
+        "并行",
+        "KV Cache"
+      ],
+      "summary": "Scaled Dot-Product Attention 计算 Softmax(QK^T / sqrt(d_k))V。除以 sqrt(d_k) 是因为高维点积的方差随 d_k 线性增大，不缩放会导致 Softmax 输入落入饱和区、梯度趋近于 0；多头注意力允许模型在不同子空间捕捉多种语义依赖。",
+      "keyPoints": [
+        "核心公式与直觉：Query 与 Key 计算相似度权重，对 Value 加权求和",
+        "为什么除以 sqrt(d_k)：控制点积方差为 1，防止 Softmax 饱和引发梯度消失",
+        "多头注意力（Multi-Head）：在多个投影子空间并行捕捉局部与全局特征",
+        "推理优化延伸：自回归解码阶段利用 KV Cache 避免重复计算历史 K/V"
+      ]
+    },
+    {
+      "id": "kb-python-asyncio",
+      "domain": "人工智能 · 工程实践",
+      "title": "Python asyncio 有界并发与背压",
+      "source": "Python Library Reference · asyncio Queues, Coroutines and Tasks, Synchronization Primitives",
+      "version": "Python 3.11+",
+      "keywords": [
+        "Python",
+        "asyncio",
+        "Queue",
+        "背压",
+        "超时",
+        "并发",
+        "Semaphore",
+        "TaskGroup",
+        "重试",
+        "限流"
+      ],
+      "summary": "异步 I/O 可以在等待远程服务时切换任务。固定数量的消费者配合有界队列限制在途调用和等待任务数量，在下游变慢时让生产端减速。",
+      "keyPoints": [
+        "按需生产任务，队列到达 maxsize 时 await put() 会等待空位。",
+        "并发上限控制同时进行的请求数，速率限制控制单位时间的请求数。",
+        "使用 asyncio.timeout 设置等待预算，限制瞬时故障的重试次数。",
+        "在 finally 中为已取得的任务调用 task_done，并确保取消能够传播。"
+      ]
+    },
+    {
+      "id": "kb-ai-rag-eval",
+      "domain": "人工智能 · 评测",
+      "title": "RAG 评测中的检索召回与生成忠实度",
+      "source": "RAGAS: Automated Evaluation of Retrieval Augmented Generation, Manning et al. · Introduction to Information Retrieval, Chapter 8",
+      "version": "离线评测",
+      "keywords": [
+        "RAG",
+        "评测",
+        "Recall@K",
+        "忠实度",
+        "对照实验",
+        "标注",
+        "证据",
+        "人工抽检",
+        "延迟"
+      ],
+      "summary": "检索评测关注标注证据能否进入候选集，忠实度评估答案中的断言是否得到上下文支持。两项指标需要分别解释，并搭配答案正确性和端到端成本。",
+      "keyPoints": [
+        "使用带相关证据标注和参考答案的留出集，按问题类别分组。",
+        "对有相关证据的查询，Recall@K 等于前 K 个结果命中的相关项数除以全部标注相关项数。",
+        "逐条核对答案断言与提供给模型的上下文，单独评估无答案情形的拒答。",
+        "固定生成模型和提示词比较检索改动，抽检评价误差，记录尾延迟和成本。"
+      ]
+    },
+    {
+      "id": "kb-ai-proj-arch",
+      "domain": "AI 算法 · 项目实践",
+      "title": "问答项目的幻觉与推理延迟权衡",
+      "source": "InterviewLab 岗位案例（教学示例）",
+      "version": "2.0.0",
+      "keywords": [
+        "评测集",
+        "幻觉",
+        "基线",
+        "召回",
+        "证据",
+        "忠实度",
+        "提示词",
+        "RAG",
+        "微调",
+        "重排",
+        "P99",
+        "回流",
+        "延迟"
+      ],
+      "summary": "通过固定评测集和对照实验拆分召回、忠实度和延迟。",
+      "keyPoints": [
+        "固定测试样本和标注口径。",
+        "用正确证据替换检索结果，检查生成表现。",
+        "根据知识时效与成本选择检索、提示或训练方案。",
+        "同时观察质量、延迟、成本并回流坏例。"
+      ]
+    },
+    {
+      "id": "kb-ai-star",
+      "domain": "AI 算法 · 团队协作",
+      "title": "模型效果与业务风险的协作决策",
+      "source": "InterviewLab 岗位案例（教学示例）",
+      "version": "2.0.0",
+      "keywords": [
+        "风险",
+        "误判",
+        "损失",
+        "业务",
+        "工程",
+        "人工",
+        "样本",
+        "分层",
+        "评测",
+        "拒答",
+        "回流",
+        "灰度",
+        "复核"
+      ],
+      "summary": "按业务风险分层评测，明确自动处理与人工复核的边界。",
+      "keyPoints": [
+        "说明不同错误带来的损失。",
+        "同时约定误答率和人工复核预算。",
+        "分层抽样并比较不同阈值的覆盖率及误答率。",
+        "用灰度、拒答和回流机制控制上线风险。"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-ai-rag-01",
+      "stage": "大模型与 RAG 工程",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "生产级 RAG 系统如何提升检索准确率并抑制幻觉？",
+      "question": "很多团队搭了基础版 RAG（切片 + 向量库 + LLM），但上线后发现经常“检索不到关键段落”或者“模型胡编乱造”。你会从哪些环节系统性地优化这个 RAG 链路？",
+      "knowledgeIds": [
+        "kb-ai-rag"
+      ],
+      "competencyId": "llm-rag",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "文档解析与语义分块（保留标题元数据与 Overlap）",
+          "weight": 25,
+          "keywords": [
+            "分块",
+            "Chunk",
+            "重叠",
+            "overlap",
+            "元数据",
+            "清洗",
+            "语义"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "混合检索（向量检索 + BM25 关键词检索）",
+          "weight": 25,
+          "keywords": [
+            "混合检索",
+            "BM25",
+            "Hybrid",
+            "稀疏",
+            "关键词",
+            "向量"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "精排重排（Cross-Encoder Rerank）与 Query 改写",
+          "weight": 25,
+          "keywords": [
+            "Rerank",
+            "重排",
+            "Cross-Encoder",
+            "改写",
+            "召回",
+            "精排"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "生成侧溯源拒答约束与量化评测（Recall/Faithfulness）",
+          "weight": 25,
+          "keywords": [
+            "幻觉",
+            "引用",
+            "拒答",
+            "评测",
+            "Recall",
+            "忠实度",
+            "Faithfulness"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果用户问的是一个包含专有名词或报错码（如 ERR_4029）的问题，纯向量检索为什么容易失效？混合检索是怎么弥补的？",
+        "deep": "很专业的工程视角！那在引入 Rerank 模型后，端到端响应延迟可能会增加几百毫秒，你在工程上会怎么权衡召回质量与推理延迟？",
+        "wrong": "单纯调大 Top-K 把几十段文本全塞进 Prompt，反而容易触发模型的“中间遗忘（Lost in the Middle）”并引入噪声，加重幻觉。"
+      },
+      "sampleAnswers": {
+        "excellent": "我会分四个环节优化：第一在索引侧，优化文档清洗和语义分块，保留父子文档层级、标题元数据及合理 overlap，避免关键上下文被切碎；第二在召回侧，用 Hybrid Search 结合向量检索和 BM25 稀疏检索，弥补向量对专有名词和精确代码不敏感的短板，必要时做 Query 改写；第三在精排侧，引入 Cross-Encoder Rerank 对 Top-50 候选重排取最相关的 Top-5；第四在生成与评测侧，Prompt 强制要求仅基于检索片段作答、无依据则拒答并标注引用来源，同时建立 Recall@K 和 Faithfulness 自动化评测集持续迭代。",
+        "shallow": "可以调整一下文本切块的大小，换一个更好的 Embedding 模型，然后加一个重排模型，再在提示词里告诉大模型不要胡说八道。",
+        "wrong": "直接把所有文档按固定 100 字切分，然后把 Top-50 全部拼到 Prompt 里，只要给大模型的上下文越多，它就越不会产生幻觉。"
+      },
+      "misconceptions": [
+        "认为增加召回段落数量一定能提高答案准确率。",
+        "只评估最终生成结果，忽略相关证据是否被召回。"
+      ]
+    },
+    {
+      "id": "q-ai-trans-02",
+      "stage": "深度学习核心原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "Transformer 自注意力中为什么要除以 √d_k？",
+      "question": "回到基础原理：在 Transformer 的 Scaled Dot-Product Attention 中，Q 和 K 做点积之后为什么要除以根号 d_k？如果不除，在训练时会引发什么后果？",
+      "knowledgeIds": [
+        "kb-ai-transformer"
+      ],
+      "competencyId": "dl-basic",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "高维点积方差随 d_k 线性增长",
+          "weight": 35,
+          "keywords": [
+            "方差",
+            "维度",
+            "d_k",
+            "增大",
+            "线性",
+            "标准差"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "点积过大导致 Softmax 进入饱和区、分布极端",
+          "weight": 30,
+          "keywords": [
+            "Softmax",
+            "饱和",
+            "极端",
+            "one-hot",
+            "接近1"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "引发反向传播梯度消失、难以收敛",
+          "weight": 25,
+          "keywords": [
+            "梯度消失",
+            "梯度",
+            "趋近于0",
+            "收敛"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "延伸多头注意力或 KV Cache 等工程理解",
+          "weight": 10,
+          "keywords": [
+            "多头",
+            "子空间",
+            "KV Cache",
+            "并行"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "假设 Q 和 K 的每个分量都服从均值 0、方差 1 的独立同分布，能口述推导一下它们点积的方差为什么正好是 d_k 吗？",
+        "deep": "数学直觉非常准确！那在实际部署大语言模型做自回归推理时，KV Cache 是怎么减少重复计算的？它又会带来什么显存瓶颈？",
+        "wrong": "除以根号 d_k 并不是为了做归一化让结果落在 0 到 1 之间，而是为了控制点积结果的方差稳定在 1 左右，防止 Softmax 梯度消失。"
+      },
+      "sampleAnswers": {
+        "excellent": "假设 Q 和 K 的各维元素独立且服从均值 0、方差 1 的分布，它们点积是 d_k 个乘积项求和，方差会膨胀到 d_k。当 d_k 很大时，点积数值绝对值会变得很大，送入 Softmax 后输出会极端趋近于 one-hot 分布，落入 Softmax 的饱和区，导致反向传播时梯度趋近于 0（梯度消失），模型难以训练收敛。除以 sqrt(d_k) 可以把点积方差重新拉回 1，维持健康的梯度流动；同时配合多头注意力机制，让模型在不同子空间捕捉多维度语义依赖。",
+        "shallow": "因为维度太高的时候点积算出来的数太大了，经过 Softmax 之后会导致梯度消失，所以要除以根号 d_k 缩放一下。",
+        "wrong": "除以根号 d_k 是为了把相似度矩阵压缩到 0 和 1 之间，代替 LayerNorm 起到加速矩阵乘法计算的作用。"
+      },
+      "misconceptions": [
+        "认为缩放后每个点积都落在 0 到 1 之间。",
+        "把点积的方差与标准差混淆，直接除以 d_k。"
+      ]
+    },
+    {
+      "id": "q-ai-async-03",
+      "stage": "大模型与 RAG 工程",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "title": "如何限制 Python 批量向量化任务的并发与积压？",
+      "question": "要用 Python 异步调用远程 Embedding 接口处理十万段文本，接口最多允许 8 个并发请求。如何避免一次性创建海量任务，并处理超时和临时限流？",
+      "knowledgeIds": [
+        "kb-python-asyncio"
+      ],
+      "competencyId": "python-eng",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "采用流式生产和有界队列",
+          "weight": 30,
+          "keywords": [
+            "有界队列",
+            "maxsize",
+            "背压",
+            "按需"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "落实在途并发上限",
+          "weight": 25,
+          "keywords": [
+            "消费者",
+            "并发",
+            "Semaphore",
+            "worker"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "限制等待时间与重试成本",
+          "weight": 25,
+          "keywords": [
+            "超时",
+            "timeout",
+            "退避",
+            "重试"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "处理失败记录与资源释放",
+          "weight": 20,
+          "keywords": [
+            "失败记录",
+            "取消",
+            "finally",
+            "task_done",
+            "关闭"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果只在请求前使用信号量，但提前创建十万个协程任务，什么资源仍可能增长？",
+        "deep": "如果接口还限制每分钟请求总数，8 个消费者能保证不超额吗？",
+        "wrong": "把所有文本直接交给 gather 时，是什么机制在约束等待中的任务数量？"
+      },
+      "sampleAnswers": {
+        "excellent": "我会流式读取文本，向设有 maxsize 的 asyncio.Queue 写入任务，队列满时等待，形成背压。启动 8 个消费者，每个一次只等待一个请求。用 asyncio.timeout 设超时上限，遇到临时限流时尊重 Retry-After 并进行有次数上限的退避重试。保存每段的编号和结果或失败记录，在 finally 调用 task_done，取消时释放连接并继续传播取消信号。",
+        "shallow": "我会用 Semaphore 限制并发，失败的请求稍后重试。",
+        "wrong": "直接把十万次请求交给 gather，事件循环会自动根据服务端限制只发八个。"
+      },
+      "misconceptions": [
+        "把异步调度等同于自动限流。",
+        "只限制活动请求数，却提前为全部输入创建等待任务。"
+      ]
+    },
+    {
+      "id": "q-ai-eval-04",
+      "stage": "大模型与 RAG 工程",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "RAG 召回率上升，答案质量却下降，如何定位？",
+      "question": "团队更换检索器后，离线 Recall@5 提高了，用户却反馈答案错得更多。你会如何核对指标，并设计实验区分检索、上下文组装和生成环节的问题？",
+      "knowledgeIds": [
+        "kb-ai-rag-eval",
+        "kb-ai-rag"
+      ],
+      "competencyId": "eval-opt",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "定义相关证据标注与 Recall@5 分母",
+          "weight": 25,
+          "keywords": [
+            "标注",
+            "相关项",
+            "相关证据",
+            "分母"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "分离检索结果和模型实际上下文",
+          "weight": 25,
+          "keywords": [
+            "截断",
+            "上下文",
+            "噪声",
+            "排序"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "评估生成忠实度与答案正确性",
+          "weight": 25,
+          "keywords": [
+            "忠实度",
+            "断言",
+            "参考答案",
+            "正确性"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "控制变量并分组核查变化",
+          "weight": 25,
+          "keywords": [
+            "固定",
+            "对照",
+            "分组",
+            "抽检",
+            "留出集"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "一道题有 4 个标注相关段落，前 5 条结果包含其中 3 个，Recall@5 是多少？",
+        "deep": "如果标注段落随着新版分块策略变化，怎样保证两个检索器的评测可比？",
+        "wrong": "前五条里找到一个正确段落，能保证它最终进入提示词并被准确引用吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "先用同一留出集复核标注，逐题把前五条命中的相关证据数除以全部标注相关证据数，再分组比较。固定生成模型、提示词和上下文预算，对照两版检索结果与模型实际输入，检查排序、噪声和截断。再换成人工标注的证据运行生成，逐条核对断言是否有上下文支持，用参考答案另评正确性。对退化样本做人工抽检，确认是证据缺失、被截断还是模型误读。",
+        "shallow": "可以手工看几条检索结果，再检查大模型有没有胡编。",
+        "wrong": "Recall@5 上升说明检索和上下文必然更好，只能是模型性能下降。"
+      },
+      "misconceptions": [
+        "用返回结果总数作为召回率的分母。",
+        "把忠实于上下文等同于答案一定正确。"
+      ]
+    },
+    {
+      "id": "q-ai-proj-01",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 4,
+      "title": "问答项目的幻觉与推理延迟权衡",
+      "question": "结合项目，如何判断幻觉来自检索还是生成？你在提示词、RAG 和微调之间怎样取舍？",
+      "knowledgeIds": [
+        "kb-ai-proj-arch"
+      ],
+      "competencyId": "eval-opt",
+      "isProjectQuestion": true,
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "建立基线",
+          "weight": 20,
+          "keywords": [
+            "评测集",
+            "幻觉",
+            "基线"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "区分失败环节",
+          "weight": 30,
+          "keywords": [
+            "召回",
+            "证据",
+            "忠实度"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "比较技术路线",
+          "weight": 30,
+          "keywords": [
+            "提示词",
+            "RAG",
+            "微调",
+            "重排"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验证上线收益",
+          "weight": 20,
+          "keywords": [
+            "P99",
+            "回流",
+            "延迟"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "占比最高的错误是什么？",
+        "deep": "重排提升质量却超出延迟预算怎么办？",
+        "wrong": "只展示几条成功样例能说明改动有效吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "我按文档类型分层建立评测集，发现幻觉集中在跨段条款。替换为人工证据后忠实度恢复，定位到召回问题。提示词无法补回缺失信息，文档频繁更新又增加微调成本，我改用保留标题的 RAG 分块和轻量重排。留出集召回从 73% 提升到 86%，P99 延迟仍在预算内，线上坏例持续回流。",
+        "shallow": "我换了向量库，效果好了一些。",
+        "wrong": "微调一次就能保证所有新知识都准确。"
+      },
+      "misconceptions": [
+        "没有定位失败环节就启动微调。",
+        "只评召回，不看生成忠实度。"
+      ]
+    },
+    {
+      "id": "q-ai-hr-01",
+      "stage": "综合行为与协作",
+      "type": "行为面试题",
+      "difficulty": 2,
+      "title": "模型效果与业务风险的协作决策",
+      "question": "业务希望模型全自动答复，工程团队担心误答。你如何用实验促成上线决策？",
+      "knowledgeIds": [
+        "kb-ai-star"
+      ],
+      "competencyId": "research",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明风险",
+          "weight": 20,
+          "keywords": [
+            "风险",
+            "误判",
+            "损失"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "对齐目标",
+          "weight": 30,
+          "keywords": [
+            "业务",
+            "工程",
+            "人工"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "展示实验依据",
+          "weight": 30,
+          "keywords": [
+            "样本",
+            "分层",
+            "评测"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "形成运营方案",
+          "weight": 20,
+          "keywords": [
+            "拒答",
+            "回流",
+            "灰度",
+            "复核"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "怎样向业务解释模型不确定性？",
+        "deep": "人工复核量翻倍时你会怎么调整？",
+        "wrong": "总体准确率能代表高风险样本表现吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "客服项目中业务希望降低人工成本，工程担心退款误判风险。我负责将历史样本按损失分层，评测不同阈值，展示自动覆盖率与错误率的关系。双方同意先灰度常见咨询，退款转人工复核。首周复盘发现人工量符合预算，边界样本回流评测集。",
+        "shallow": "我说服大家先试一下。",
+        "wrong": "总体准确率高就可以取消人工复核。"
+      },
+      "misconceptions": [
+        "用总体平均分掩盖高风险错误。",
+        "承诺零误判却缺少兜底。"
+      ]
+    }
+  ]
+}
