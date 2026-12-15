@@ -1,7 +1,7 @@
 # Password SSH 同步：InterviewLab Manager 1.0.2+，无上传签名。
 name: 🚀 InterviewLab 自动构建与推送
 
-run-name: 🚀 构建 ${{ github.ref_name }} · #${{ github.run_number }} · ${{ github.actor }}
+run-name: "InterviewLab ${{ github.ref_name }} · 第 ${{ github.run_number }} 次构建"
 
 on:
   push:
