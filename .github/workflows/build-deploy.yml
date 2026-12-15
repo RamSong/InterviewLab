@@ -1,0 +1,268 @@
+
+name: 🚀 InterviewLab 自动构建与推送
+
+run-name: 🚀 构建 ${{ github.ref_name }} · #${{ github.run_number }} · ${{ github.actor }}
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    name: 💿 编译与打包 Linux x64
+    runs-on: ubuntu-24.04
+
+    outputs:
+      package_name: ${{ steps.package.outputs.name }}
+      build_time: ${{ steps.package.outputs.time }}
+
+    steps:
+      - name: 📥 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 📦 配置 pnpm 包管理器
+        uses: pnpm/action-setup@v4
+
+      - name: 🛠️ 配置 Node.js 26 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: pnpm
+
+      - name: 📦 安装项目依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 🔍 检查代码规范
+        run: pnpm lint
+
+      - name: 📝 检查 TypeScript 类型
+        run: pnpm typecheck
+
+      - name: 🧪 执行自动化测试
+        run: pnpm test
+
+      - name: 💿 编译前后端应用
+        run: pnpm build
+
+      - name: 🔧 准备 Linux x64 运行环境
+        run: pnpm package:linux
+
+      - name: 📁 生成独立版本构建包
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          STAMP=$(date '+%Y%m%d-%H%M%S')
+          BUILT_AT=$(date --iso-8601=seconds)
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          BRANCH="${GITHUB_REF_NAME//\//-}"
+
+          NAME="InterviewLab-${BRANCH}-linux-x64-${STAMP}-${SHORT_SHA}-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}"
+
+          OUT="artifacts/$NAME"
+
+          mkdir -p "$OUT"
+          test -d release/runtime
+
+          tar -czf "$OUT/$NAME.tar.gz" \
+            -C release/runtime .
+
+          (
+            cd "$OUT"
+            sha256sum "$NAME.tar.gz" > SHA256SUMS
+          )
+
+          jq -n \
+            --arg project "InterviewLab" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg branch "$GITHUB_REF_NAME" \
+            --arg platform "linux-x64" \
+            --arg commitSha "$GITHUB_SHA" \
+            --arg runId "$GITHUB_RUN_ID" \
+            --arg runNumber "$GITHUB_RUN_NUMBER" \
+            --arg runAttempt "$GITHUB_RUN_ATTEMPT" \
+            --arg builtAt "$BUILT_AT" \
+            --arg packageName "$NAME.tar.gz" \
+            '{
+              schemaVersion: 1,
+              project: $project,
+              repository: $repository,
+              branch: $branch,
+              platform: $platform,
+              commitSha: $commitSha,
+              runId: $runId,
+              runNumber: ($runNumber | tonumber),
+              runAttempt: ($runAttempt | tonumber),
+              builtAt: $builtAt,
+              packageName: $packageName
+            }' > "$OUT/manifest.json"
+
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "time=$BUILT_AT" >> "$GITHUB_OUTPUT"
+
+          echo "构建包：$NAME"
+          echo "构建时间：$BUILT_AT"
+
+          ls -lh "$OUT"
+
+      - name: 🌤️ 保存构建产物至 GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: artifacts/${{ steps.package.outputs.name }}/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: 📋 生成构建信息摘要
+        env:
+          PACKAGE_NAME: ${{ steps.package.outputs.name }}
+          BUILD_TIME: ${{ steps.package.outputs.time }}
+        run: |
+          {
+            echo "## ✅ InterviewLab 构建成功"
+            echo ""
+            echo "| 项目 | 信息 |"
+            echo "| --- | --- |"
+            echo "| 📦 构建包 | $PACKAGE_NAME |"
+            echo "| 🌿 分支 | $GITHUB_REF_NAME |"
+            echo "| 🕒 构建时间（UTC+8） | $BUILD_TIME |"
+            echo "| 📝 Commit | $GITHUB_SHA |"
+            echo "| 🔢 构建编号 | $GITHUB_RUN_NUMBER |"
+            echo "| 🔄 构建次数 | $GITHUB_RUN_ATTEMPT |"
+            echo "| 💻 平台 | Linux x64 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  push:
+    name: 📤 SSH 推送至芜湖测试服务器
+    needs: build
+
+    if: github.ref == 'refs/heads/dev'
+
+    runs-on: ubuntu-24.04
+
+    concurrency:
+      group: interviewlab-ssh-push
+      cancel-in-progress: false
+
+    steps:
+      - name: 📥 获取已完成的构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.package_name }}
+          path: upload
+
+      - name: 🔧 安装 SSH 密码认证工具
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sshpass
+
+      - name: 🌐 检查 SSH 服务器连接
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          sshpass -e ssh \
+            -o StrictHostKeyChecking=accept-new \
+            -o PreferredAuthentications=password,keyboard-interactive \
+            -o PubkeyAuthentication=no \
+            -o ConnectTimeout=20 \
+            -o NumberOfPasswordPrompts=1 \
+            -p "$SSH_PORT" \
+            "$SSH_USER@$SSH_HOST" \
+            "echo 'SSH 连接成功'; uname -a"
+
+      - name: 📤 上传构建包至服务器
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          INCOMING_DIR: ${{ secrets.SSH_INCOMING_DIR }}
+          PACKAGE_NAME: ${{ needs.build.outputs.package_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TARGET="$SSH_USER@$SSH_HOST"
+
+          TRANSFER_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$(date +%s)-$RANDOM"
+
+          DEST="$INCOMING_DIR/$PACKAGE_NAME-$TRANSFER_ID"
+
+          SSH_OPTS=(
+            -o StrictHostKeyChecking=accept-new
+            -o PreferredAuthentications=password,keyboard-interactive
+            -o PubkeyAuthentication=no
+            -o ConnectTimeout=20
+            -o NumberOfPasswordPrompts=1
+            -o ServerAliveInterval=30
+            -o ServerAliveCountMax=3
+          )
+
+          echo "正在创建独立接收目录..."
+
+          sshpass -e ssh \
+            "${SSH_OPTS[@]}" \
+            -p "$SSH_PORT" \
+            "$TARGET" \
+            "mkdir -p '$INCOMING_DIR' && mkdir '$DEST'"
+
+          echo "正在上传构建包..."
+
+          sshpass -e scp \
+            "${SSH_OPTS[@]}" \
+            -P "$SSH_PORT" \
+            upload/* \
+            "$TARGET:$DEST/"
+
+          echo "正在检查远程文件完整性..."
+
+          sshpass -e ssh \
+            "${SSH_OPTS[@]}" \
+            -p "$SSH_PORT" \
+            "$TARGET" \
+            "cd '$DEST' && sha256sum -c SHA256SUMS && touch .ready"
+
+          echo "构建包上传成功，等待 Manager 接收。"
+
+      - name: ✅ 生成推送成功记录
+        if: success()
+        env:
+          PACKAGE_NAME: ${{ needs.build.outputs.package_name }}
+        run: |
+          {
+            echo "## ✅ 服务器推送成功"
+            echo ""
+            echo "- 📦 构建包：$PACKAGE_NAME"
+            echo "- 🕒 推送时间：$(date '+%Y-%m-%d %H:%M:%S') (UTC+8)"
+            echo "- 📁 已完成文件上传及 SHA256 校验"
+            echo "- 🔄 等待 InterviewLab Manager 接收并部署"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ⚠️ 生成推送失败记录
+        if: failure()
+        run: |
+          {
+            echo "## ⚠️ 服务器推送失败"
+            echo ""
+            echo "- GitHub 构建产物仍然保留"
+            echo "- Manager 可以通过主动下载补齐版本"
+            echo "- 🕒 失败时间：$(date '+%Y-%m-%d %H:%M:%S') (UTC+8)"
+          } >> "$GITHUB_STEP_SUMMARY"

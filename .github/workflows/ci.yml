@@ -1,0 +1,59 @@
+
+name: 🔍 代码检查与持续集成
+
+on:
+  pull_request:
+    branches: [main, dev]
+
+  push:
+    branches:
+      - 'feature/**'
+      - 'feat/**'
+      - 'fix/**'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  check:
+    name: 🧪 代码检查与构建测试
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: 📥 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 📦 配置 pnpm 包管理器
+        uses: pnpm/action-setup@v4
+
+      - name: 🛠️ 配置 Node.js 26 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: pnpm
+
+      - name: 📦 安装项目依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 🔍 检查代码规范
+        run: pnpm lint
+
+      - name: 📝 检查 TypeScript 类型
+        run: pnpm typecheck
+
+      - name: 🧪 执行自动化测试
+        run: pnpm test
+
+      - name: 💿 编译前后端应用
+        run: pnpm build
+
+      - name: ✅ 输出检查结果
+        run: |
+          echo "## ✅ 持续集成检查完成" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 检查时间：$(date '+%Y-%m-%d %H:%M:%S') (UTC+8)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 提交版本：$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

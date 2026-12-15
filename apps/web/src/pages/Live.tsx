@@ -1,0 +1,488 @@
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft, ArrowRight, ArrowUp, AudioLines, BookOpen, Check, Clock3, Code2,
+  MessageSquare, Mic, Pencil, Sparkles, Square, Volume2, X,
+} from 'lucide-react'
+import { dimensionNames, type Analysis, type Dimensions, type InterviewSessionDto, type Meta, type PublicSettingsView } from '@interviewlab/shared'
+import { api } from '../lib/api'
+import { playSpeech, record, stopSpeech } from '../lib/audio'
+import './live.css'
+
+type LiveProps = {
+  session: InterviewSessionDto
+  meta: Meta
+  settings: PublicSettingsView
+  onChange: (session: InterviewSessionDto) => void
+  onExit: () => void
+}
+
+type Action = 'answer' | 'confirm-round' | 'finish'
+type MicState = 'idle' | 'starting' | 'listening' | 'processing'
+
+function Timer({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000))
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return <span role="timer" aria-label="面试用时" className="pill pill-outline tabular live-time">
+    <Clock3 />{pad(Math.floor(seconds / 60))}:{pad(seconds % 60)}
+  </span>
+}
+
+function message(error: unknown) {
+  return error instanceof Error ? error.message : '操作失败，请重试。'
+}
+
+function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boolean, setError: (text: string) => void) {
+  const [speaking, setSpeaking] = useState(false)
+  const [mic, setMic] = useState<MicState>('idle')
+  const recorder = useRef<Awaited<ReturnType<typeof record>> | null>(null)
+  // Permission prompts, network results and playback may settle after the user leaves a turn.
+  const recordingId = useRef(0)
+  const playbackId = useRef(0)
+
+  const silence = useCallback(() => {
+    playbackId.current++
+    stopSpeech()
+    setSpeaking(false)
+  }, [])
+
+  const speak = useCallback(async () => {
+    if (!prompt || !settings.tts.enabled) return
+    const id = ++playbackId.current
+    setSpeaking(true)
+    setError('')
+    try {
+      await playSpeech(prompt, settings)
+    } catch (error) {
+      if (id === playbackId.current) setError(message(error))
+    } finally {
+      if (id === playbackId.current) setSpeaking(false)
+    }
+  }, [prompt, settings, setError])
+
+  useEffect(() => {
+    if (autoSpeak && settings.tts.enabled && prompt) void speak()
+    else setSpeaking(false)
+    return () => {
+      playbackId.current++
+      stopSpeech()
+    }
+  }, [autoSpeak, settings.tts.enabled, prompt, speak])
+
+  useEffect(() => () => {
+    recordingId.current++
+    recorder.current?.cancel()
+  }, [])
+
+  function cancel() {
+    recordingId.current++
+    recorder.current?.cancel()
+    recorder.current = null
+    setMic('idle')
+  }
+
+  async function toggleMic(onText: (text: string) => void, onComplete?: (text: string) => void) {
+    if (mic === 'starting' || mic === 'processing') return cancel()
+    if (mic === 'listening') {
+      setMic('processing')
+      try {
+        recorder.current?.stop()
+      } catch (error) {
+        cancel()
+        setError(message(error))
+      }
+      return
+    }
+    if (settings.tts.autoInterrupt) silence()
+    setError('')
+    setMic('starting')
+    const id = ++recordingId.current
+    let latest = ''
+    const done = (error?: string) => {
+      if (id !== recordingId.current) return
+      recordingId.current++
+      recorder.current = null
+      setMic('idle')
+      if (error) setError(error)
+      else onComplete?.(latest.trim())
+    }
+    try {
+      const handle = await record(settings, text => {
+        if (id !== recordingId.current) return
+        latest = text
+        onText(text)
+      }, done, () => done())
+      if (id !== recordingId.current) return handle.cancel()
+      recorder.current = handle
+      setMic('listening')
+    } catch (error) {
+      done(message(error))
+    }
+  }
+
+  return { speaking, speak, silence, mic, toggleMic, cancel }
+}
+
+function Turn({ label, text, user }: { label: string; text: string; user?: boolean }) {
+  return <div className={user ? 'turn-block user' : 'turn-block'}>
+    <div className="turn-speaker">{!user && <MessageSquare />}{label}</div>
+    <div className="turn-text">{text}</div>
+  </div>
+}
+
+function ExpressionCheck({ answer, current }: { answer: string; current: NonNullable<InterviewSessionDto['current']> }) {
+  const checks = [
+    { title: '展开回答', matched: answer.length >= 45, hint: `当前 ${answer.length} 字，建议先用 45 字左右展开思路。`, found: `当前 ${answer.length} 字` },
+    { title: '交代逻辑', matched: /因为|所以|因此|首先|其次|第一|第二|最后|同时|此外|导致/.test(answer), hint: '试着说明原因，或按步骤组织回答。', found: '已检测到因果或顺序词。' },
+    { title: '举例说明', matched: /例如|比如|场景|对比|权衡|方案|如果|瓶颈|开销|指标|原理|机制/.test(answer), hint: '补充一个具体场景、技术原理或方案取舍。', found: '已检测到举例或技术分析相关词。' },
+  ]
+  return <section className="coach-live-monitor">
+    <div className="live-score-caption">{current.stage} · {current.followUp ? `第 ${current.followUp} 次追问` : '主问题'}</div>
+    <h2>实时表达自检</h2>
+    <ul>
+      {checks.map(({ title, matched, hint, found }) => <li key={title} className={matched ? 'matched' : undefined}>
+        <span aria-hidden="true">{matched && <Check />}</span>
+        <div><strong>{title}</strong><small>{matched ? found : hint}</small></div>
+      </li>)}
+    </ul>
+    <small>本地自检只看字数和关键词。提交后再查看正式评分与知识点反馈。</small>
+  </section>
+}
+
+function CoachFeedback({ analysis }: { analysis: Analysis }) {
+  const change = analysis.prevScore === undefined ? null : analysis.totalScore - analysis.prevScore
+  return <>
+    <div className="live-score-caption">本轮回答分析 · {analysis.source === 'llm' ? 'AI 评估' : '评分规则评估'}</div>
+    <div className="coach-score-big">{analysis.totalScore} <span>/ 100</span>
+      {change !== null && <span className="pill tabular">较上版 {change >= 0 ? '+' : ''}{change}</span>}
+    </div>
+    <div className="coach-dim-grid">
+      {(Object.entries(dimensionNames) as [keyof Dimensions, string][]).map(([key, name]) => (
+        <div key={key}>
+          <span>{name}</span>
+          <div className="meter-track"><div className="meter-fill" style={{ width: `${analysis.dimensions[key]}%` }} /></div>
+          <strong className="tabular">{analysis.dimensions[key]}</strong>
+        </div>
+      ))}
+    </div>
+    <dl>
+      <dt className="live-hit">已正确回答</dt>
+      <dd>{analysis.hitLabels.join('、') || '暂无完整命中项'}</dd>
+      <dt className="live-miss">尚未覆盖</dt>
+      <dd>{analysis.missedLabels.join('、') || '核心得分点已全部覆盖'}</dd>
+      <dt>表达建议</dt>
+      <dd>{analysis.feedback}</dd>
+      {analysis.hasMisconception && analysis.misconceptions.length > 0 && <>
+        <dt className="live-miss">易错点提醒</dt>
+        <dd>{analysis.misconceptions.join('；')}</dd>
+      </>}
+    </dl>
+    {analysis.ragHits.length > 0 && <details>
+      <summary><BookOpen />关联知识（{analysis.ragHits.length} 条）</summary>
+      {analysis.ragHits.map(item => <article key={item.id}>
+        <strong>{item.title}</strong>
+        <div>{item.summary}</div>
+        <small>{item.source} · {item.version}</small>
+      </article>)}
+    </details>}
+    {analysis.sampleAnswer && <details>
+      <summary>参考回答</summary>
+      <article>{analysis.sampleAnswer}</article>
+    </details>}
+  </>
+}
+
+export function Live(props: LiveProps) {
+  return <Studio key={props.session.id} {...props} />
+}
+
+function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
+  const { config, current, history } = session
+  const coach = config.mode === 'coaching'
+  const pending = coach ? session.pendingAnswer : undefined
+  const analysis = pending ? session.coachAnalysis : undefined
+  const [pane, setPane] = useState<'chat' | 'coach'>(pending ? 'coach' : 'chat')
+  const immersive = config.interaction === 'immersive'
+  const [retaking, setRetaking] = useState(false)
+  const micButton = useRef<HTMLButtonElement>(null)
+  const [draft, setDraft] = useState('')
+  const [codeOpen, setCodeOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState<Action | null>(null)
+  const [error, setError] = useState('')
+  const audio = useAudio(settings, current?.question ?? '', !pending && (immersive || settings.tts.autoPlay), setError)
+  const recording = audio.mic !== 'idle'
+  const input = useRef<HTMLTextAreaElement>(null)
+  const transcript = useRef<HTMLDivElement>(null)
+  const question = useRef<HTMLDivElement>(null)
+  const feedback = useRef<HTMLDivElement>(null)
+  const active = useRef(false)
+  const answer = [draft.trim(), code.trim()].filter(Boolean).join('\n\n')
+  const oversized = answer.length > 6000
+  const locked = Boolean(busy) || recording
+  const dirty = Boolean(answer && answer !== pending)
+  const sending = useRef(false)
+  const canFinish = Boolean(history.length || pending)
+
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+
+  useEffect(() => {
+    const log = transcript.current
+    const turn = question.current
+    if (!log || !turn) return
+    log.scrollTop = log.scrollHeight
+    if (!pending && turn.offsetHeight > log.clientHeight) {
+      log.scrollTop += turn.getBoundingClientRect().top - log.getBoundingClientRect().top
+    }
+  }, [session.version, pane, pending])
+
+  useEffect(() => {
+    if (feedback.current) feedback.current.scrollTop = 0
+  }, [session.version])
+
+  if (!current || session.status !== 'in_progress') return null
+
+  async function submit(action: Action, spoken?: string) {
+    if (sending.current || busy || (recording && spoken === undefined)) return
+    const response = spoken ?? answer
+    if (action === 'answer' && (!response || response.length > 6000 || (!immersive && !dirty))) return
+    if (action === 'finish' && dirty && !window.confirm('结束后仅评估已提交的回答，未发送的内容将丢失。确定结束吗？')) return
+    sending.current = true
+    audio.silence()
+    setBusy(action)
+    setError('')
+    try {
+      const result = await api<InterviewSessionDto>(`/interviews/${session.id}/${action}`, {
+        version: session.version,
+        ...(action === 'answer' && { answer: response, isRevision: Boolean(pending) }),
+      })
+      if (!active.current) return
+      setDraft('')
+      setCode('')
+      setCodeOpen(false)
+      setRetaking(false)
+      setPane(result.pendingAnswer ? 'coach' : 'chat')
+      onChange(result)
+    } catch (cause) {
+      if (active.current) setError(message(cause))
+    } finally {
+      sending.current = false
+      if (active.current) setBusy(null)
+    }
+  }
+
+  function leave() {
+    if ((recording || dirty) && !window.confirm('返回后未提交的内容将丢失，确定返回吗？')) return
+    audio.cancel()
+    audio.silence()
+    onExit()
+  }
+
+  function revise() {
+    setPane('chat')
+    if (immersive) {
+      setRetaking(true)
+      window.requestAnimationFrame(() => micButton.current?.focus())
+      return
+    }
+    if (!answer) setDraft(pending ?? '')
+    window.requestAnimationFrame(() => {
+      const el = input.current
+      el?.focus()
+      if (el) el.setSelectionRange(el.value.length, el.value.length)
+    })
+  }
+
+  const micLabel = {
+    idle: immersive ? '开始语音回答' : '语音输入', starting: '取消连接',
+    listening: '停止录音', processing: '取消识别',
+  }[audio.mic]
+  const micStatus = {
+    idle: '点击麦克风开始语音回答', starting: '正在连接麦克风…',
+    listening: '正在聆听语音…', processing: '正在识别…',
+  }[audio.mic]
+  const progress = `第 ${current.index} / ${current.total} 题`
+  const reading = audio.speaking ? '停止朗读' : '朗读问题'
+  const status = busy === 'finish' ? '正在生成报告…' : busy === 'answer' && coach ? 'AI 教练正在分析你的回答…'
+    : busy ? '面试官正在思考…' : audio.speaking ? '正在提问…' : recording ? micStatus : '正在等待你的回答'
+  const coachStatus = busy === 'answer' ? '正在实时诊断…'
+    : busy === 'finish' ? '正在生成报告…' : busy ? '正在确认本轮…'
+    : recording ? micStatus : pending && dirty ? `重答编辑中 · ${answer.length} 字`
+    : retaking ? '等待重新作答' : analysis ? '当轮已诊断'
+    : answer ? `实时输入 · ${answer.length} 字` : '等待作答'
+  const coachDot = busy ? 'amber' : recording || dirty || analysis ? '' : 'muted'
+  const micDisabled = Boolean(busy) || (audio.speaking && !settings.tts.autoInterrupt)
+  const editor = <form className="composer-box" onSubmit={event => { event.preventDefault(); void submit('answer') }}>
+    <textarea className="composer-textarea" ref={input} value={draft} aria-label="我的回答" readOnly={locked}
+      placeholder={pending ? '修改并重新提交本轮回答…' : '输入你的回答…'}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+        event.preventDefault()
+        if (!event.repeat) void submit('answer')
+      }}
+      onChange={event => setDraft(event.target.value)} />
+    {codeOpen && <textarea value={code} className="composer-code" aria-label="附带代码" readOnly={locked}
+      placeholder="补充伪代码或架构要点…" onChange={event => setCode(event.target.value)} />}
+    {answer.length > 5500 && <div className={oversized ? 'live-limit live-danger' : 'live-limit'} role="status">
+      {answer.length} / 6000{oversized && '，请精简回答后再提交'}
+    </div>}
+    <div className="composer-bar">
+      {settings.asr.enabled && <button type="button" disabled={micDisabled} aria-label={micLabel} title={micLabel}
+        className={recording ? 'btn btn-sm btn-danger-outline' : 'btn btn-sm btn-ghost'}
+        onClick={() => void audio.toggleMic(text => setDraft(draft + text))}>
+        {recording ? <Square /> : <Mic />}<span className="mic-label">{micLabel}</span>
+      </button>}
+      {coach && <button className="btn btn-sm" type="button" aria-expanded={codeOpen} disabled={locked}
+        title={codeOpen ? '收起代码' : '附带代码'} aria-label={codeOpen ? '收起代码' : '附带代码'}
+        onClick={() => setCodeOpen(!codeOpen)}><Code2 />{code && !codeOpen && '已附代码'}</button>}
+      <div className="composer-send-group">
+        <span className="composer-shortcut">Shift + Enter 换行</span>
+        <button type="submit" className="btn btn-sm btn-primary live-send" disabled={locked || !dirty || oversized}>
+          <ArrowUp />{busy === 'answer' ? '提交中…' : pending ? '重新评估本轮' : coach ? '发送回答' : '发送'}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  const reviewing = Boolean(pending && !retaking)
+  const narration = audio.speaking ? '面试官正在语音提问…'
+    : busy || recording ? status
+    : reviewing ? '本轮已评估，可以确认或重新语音作答。'
+    : retaking ? '请重新语音作答，提交后会重新评估本轮。'
+    : '点击麦克风开始回答，说完后点击提交。'
+
+  function captureAnswer() {
+    if (!recording) setDraft('')
+    void audio.toggleMic(setDraft, text => {
+      if (!text) return setError('未识别到有效语音，请靠近麦克风重新作答。')
+      if (text.length > 6000) return setError('回答超过 6000 字，请精简后重新录音。')
+      // The last audio packet can arrive before React commits the draft update.
+      void submit('answer', text)
+    })
+  }
+
+  const stage = immersive && <div className="immersive-stage">
+    <div className={`sim-wave-emblem ${audio.speaking || busy ? 'active' : ''}`} aria-hidden="true">
+      <span /><span /><span /><span /><span />
+    </div>
+    <strong>{meta.interviewers[config.interviewerId]?.name ?? 'AI 面试官'}</strong>
+    <span className="pill">{progress} · 沉浸模式</span>
+    <div role="status">{narration}</div>
+    <div className={`voice-visualizer ${audio.mic === 'listening' ? 'listening' : ''}`} aria-hidden="true">
+      {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ height: 6 + i * 7 % 20, animationDelay: `${i % 7 * 0.11}s` }} />)}
+    </div>
+    {!settings.asr.enabled && <div role="alert">请返回系统设置，开启语音识别后再使用沉浸模式。</div>}
+    {!settings.tts.enabled && <div role="alert">语音合成已关闭。可临时查看题面，或在系统设置中开启朗读。</div>}
+    {!reviewing && <div className="immersive-controls">
+      {settings.asr.enabled && <button type="button" ref={micButton}
+        className={`btn btn-lg live-mic ${recording ? 'btn-danger-outline' : 'btn-primary'}`}
+        disabled={micDisabled || audio.mic === 'processing'} onClick={captureAnswer}>
+        {recording ? <Square /> : <Mic />}
+        {audio.mic === 'listening' ? '说完了，提交回答' : audio.mic === 'processing' ? '正在识别…' : micLabel}
+      </button>}
+      {settings.tts.enabled && <button type="button" className="btn" disabled={locked} onClick={audio.speaking ? audio.silence : audio.speak}>
+        {audio.speaking ? <><Square />停止播报</> : <><Volume2 />重新播报题目</>}
+      </button>}
+      {retaking && <button className="btn btn-ghost" disabled={locked} onClick={() => {
+        setDraft(''); setRetaking(false); setPane('coach'); audio.silence(); setError('')
+      }}>保留上次回答</button>}
+    </div>}
+    {reviewing && analysis && <button className="mobile-coach-banner" onClick={() => setPane('coach')}>
+      本轮评估 {analysis.totalScore} 分 · 查看诊断 <ArrowRight />
+    </button>}
+    <details key={session.version} className="immersive-caption">
+      <summary>临时查看题面字幕</summary>
+      <p>{current.question}</p>
+    </details>
+  </div>
+
+  return <section className="live" aria-label={coach ? '实时指导' : '完整模拟'}>
+    <header className="topbar live-header">
+      <button className="btn btn-sm btn-ghost" onClick={leave} disabled={Boolean(busy)} aria-label="返回工作台">
+        <ArrowLeft /><span>返回工作台</span>
+      </button>
+      <h1>{meta.positions[config.positionId]?.shortName} · {coach ? '实时指导' : '完整模拟'}</h1>
+      <Timer startedAt={session.startedAt} />
+      <button disabled={locked || !canFinish} className="btn btn-sm btn-danger-outline" onClick={() => void submit('finish')}
+        title={canFinish ? '结束并生成评估报告' : '提交至少一轮回答后可生成报告'}>结束</button>
+    </header>
+    {error && <div className="live-error" role="alert">{error}
+      <button className="btn btn-sm btn-ghost" aria-label="关闭提示" onClick={() => setError('')}><X /></button>
+    </div>}
+    <div className={coach ? 'live-body live-split' : 'live-body live-simulation'} data-pane={pane}>
+      {coach && <div className="segmented live-tabs" role="group" aria-label="切换面板">
+        <button className={pane === 'chat' ? 'seg-btn selected' : 'seg-btn'} aria-pressed={pane === 'chat'} onClick={() => setPane('chat')}>面试对话</button>
+        <button className={pane === 'coach' ? 'seg-btn selected' : 'seg-btn'} aria-pressed={pane === 'coach'} disabled={recording} onClick={() => setPane('coach')}>
+          AI 教练{busy ? ' · 处理中' : dirty ? ` · ${answer.length} 字` : analysis ? ` · ${analysis.totalScore} 分` : ''}
+        </button>
+      </div>}
+      <section className={coach ? 'live-chat coach-left' : 'live-chat'} aria-label="面试对话">
+        {immersive ? stage : <>
+        {coach ? <div className="coach-left-head">
+          <strong><AudioLines /> AI 面试官</strong>
+          <span className="pill tabular">第 {history.length + 1} 轮 · {progress}</span>
+        </div> : <div className="sim-hero">
+          <div className={audio.speaking || busy ? 'sim-wave-emblem active' : 'sim-wave-emblem'} aria-hidden="true">
+            <span /><span /><span /><span /><span />
+          </div>
+          <strong>{meta.interviewers[config.interviewerId]?.name ?? 'AI 面试官'}</strong>
+          <div role="status">{status}</div>
+        </div>}
+        <div className={coach ? 'live-log coach-left-body' : 'live-log editorial-transcript'} ref={transcript} role="log" aria-label="问答记录" tabIndex={0}>
+          {history.map((turn, i) => <Fragment key={i}>
+            <Turn label="面试官" text={turn.question} />
+            <Turn user label="我的回答" text={turn.answer} />
+          </Fragment>)}
+          <div className="turn-block" key={history.length} ref={question}>
+            <div className="turn-speaker"><MessageSquare />{current.followUp ? '面试官追问' : '面试官'}
+              {!coach && <span>· {progress}</span>}
+              {settings.tts.enabled && !pending && <button className="btn btn-sm btn-ghost" title={reading} aria-label={reading}
+                disabled={locked} onClick={audio.speaking ? audio.silence : audio.speak}>
+                {audio.speaking ? <Square /> : <Volume2 />}
+              </button>}
+            </div>
+            <div className="turn-text">{current.question}</div>
+          </div>
+          {pending && <Turn user label="我的回答" text={pending} />}
+          {analysis && <button className="mobile-coach-banner" disabled={recording} onClick={() => setPane('coach')}>
+            本轮评估 {analysis.totalScore} 分 · 查看诊断 <ArrowRight />
+          </button>}
+        </div>
+        <div className={coach ? 'coach-composer' : undefined}>
+          {coach && (busy || recording) && <div className="live-status" role="status">{status}</div>}
+          {editor}
+        </div>
+        </>}
+      </section>
+      {coach && <aside className="live-coach" aria-label="AI 实时教练">
+        <div className="live-coach-head">
+          <strong><Sparkles /> AI 实时教练</strong>
+          <span className="pill tabular"><span className={`status-dot ${coachDot}`} />{coachStatus}</span>
+        </div>
+        {pending && dirty && <div className="coach-revision-live">
+          新回答 {answer.length} 字 · {busy === 'answer' ? '正在重新评估，下方为上次结果。'
+            : immersive ? '提交语音后重新评估，下方为上次结果。' : '按 Enter 重新评估，下方为上次结果。'}
+        </div>}
+        <div className="live-feedback" ref={feedback} tabIndex={0}>
+          {analysis ? <CoachFeedback analysis={analysis} key={session.version} />
+            : busy === 'answer' ? <div className="empty-state" role="status">正在核对回答要点，生成五维评分…</div>
+            : <ExpressionCheck answer={answer} current={current} />}
+        </div>
+        {pending && <div className="live-actions">
+          <button className="btn" disabled={locked} onClick={revise}><Pencil />{immersive ? '重新语音作答本轮' : '修改本轮回答并重测'}</button>
+          <button className="btn btn-primary" disabled={locked || dirty} onClick={() => void submit('confirm-round')}>
+            {busy ? status : analysis?.decision === 'finish' ? '确认本轮，生成报告' : '确认本轮，进入下一轮'}<ArrowRight />
+          </button>
+          {dirty && !immersive && <button disabled={locked} className="btn btn-sm btn-ghost" onClick={() => { setDraft(''); setCode(''); setCodeOpen(false) }}>放弃未提交的修改</button>}
+        </div>}
+      </aside>}
+    </div>
+  </section>
+}

@@ -1,0 +1,124 @@
+.reports {
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.reports h2 {
+  margin: 0 0 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.reports h2:not(:first-child) { margin-top: 22px; }
+.reports p,
+.reports ul {
+  line-height: 1.75;
+  color: var(--text-secondary);
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+.reports ul { padding-left: 18px; }
+.reports li + li { margin-top: 6px; }
+.reports strong { color: var(--text); font-weight: 600; }
+.reports .reports-good { color: var(--sem-green); }
+.reports .reports-warn { color: var(--sem-amber); }
+.reports .reports-caption { color: var(--text-muted); font-size: 12.5px; }
+.reports .reports-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 48px 20px;
+}
+.reports-empty strong { font-size: 15px; }
+.reports-header,
+.reports-row,
+.reports-action {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.reports-header,
+.reports-row { justify-content: space-between; flex-wrap: wrap; }
+.reports-header { margin-bottom: 20px; }
+.reports-row h2 { margin: 0; }
+.reports-row { margin-bottom: 10px; }
+.reports-action:last-child { flex-shrink: 0; }
+.reports-stack { display: grid; gap: 3px; min-width: 0; }
+.reports-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 162px;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.reports-filters label { position: relative; }
+.reports-filters svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+.reports-filters .input-field { padding-left: 36px; height: 100%; }
+.reports-score { font-size: 18px; }
+.reports-sections > * + * { margin-top: 16px; }
+.reports .report-hero { padding-top: 0; }
+.reports-summary { flex: 1; min-width: 0; }
+.reports-summary strong { font-size: 16px; }
+.reports-summary .reports-action { flex-wrap: wrap; }
+.reports-radar { display: block; width: 100%; max-width: 360px; margin: 0 auto; }
+.reports-references {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 16px;
+  padding-top: 14px;
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+.reports .card .flat-row { padding: 12px 6px; }
+.reports .card .flat-row + .flat-row { border-top-color: var(--border-subtle); }
+.reports .meter-row { margin: 20px 0 0; }
+.reports-print-only { display: none; }
+
+@container (max-width: 490px) {
+  .reports-filters { grid-template-columns: 1fr; }
+  .reports .tabs-inline { justify-content: space-between; gap: 6px !important; }
+  .reports .card .flat-row { flex-wrap: wrap; }
+  .reports .card .flat-row > :last-child { margin-left: auto; }
+  .reports .reports-sections .report-hero { align-items: center; gap: 12px; }
+  .reports-summary { flex: 0 1 auto; width: 100%; }
+  .reports-summary .reports-action { justify-content: center; }
+  .reports .btn-sm { min-height: 34px; }
+  .reports .reports-header .reports-action { flex-wrap: wrap; }
+}
+
+@media print {
+  html:has(.reports), body:has(.reports), .reports {
+    --bg: white;
+    --bg-canvas: white;
+    --surface: white;
+    --surface-subtle: #eee;
+    --text: black;
+    --text-secondary: #222;
+    --text-muted: #444;
+    --border: #bbb;
+    --border-subtle: #ddd;
+    --sem-slate: #334155;
+    --sem-amber: #944000;
+    --sem-green: #116635;
+    --sem-red: #a22020;
+    color: black;
+  }
+  body:has(.reports), body:has(.reports) :is(.app-shell, .main-area, main, .reports) {
+    display: block !important;
+    transform: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    height: auto !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  .reports { container-type: normal; }
+  .reports-print-only { display: block; }
+  .reports-sections { margin-top: 20px; }
+  .reports .card, .reports .report-hero, .reports-references > div { break-inside: avoid; }
+  .reports .compare-grid, .reports .grid-2 { display: block; }
+  .reports .compare-box + .compare-box, .reports .grid-2 > * + * { margin-top: 10px; }
+  .reports h2, .reports-row { break-after: avoid; }
+  .reports .reports-turn p { orphans: 2; widows: 2; }
+}

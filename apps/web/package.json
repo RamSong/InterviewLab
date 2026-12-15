@@ -1,0 +1,1 @@
+{"name":"@interviewlab/web","type":"module","private":true,"scripts":{"build":"vite build","dev":"vite"},"dependencies":{"@interviewlab/shared":"workspace:*","react":"^19.2.3","react-dom":"^19.2.3","lucide-react":"^0.562.0"},"devDependencies":{"vite":"^7.3.0","@vitejs/plugin-react":"^5.1.2","@types/react":"^19.2.7","@types/react-dom":"^19.2.3"}}

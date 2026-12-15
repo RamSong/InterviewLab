@@ -1,0 +1,74 @@
+.settings-page { container: preferences / inline-size; }
+.settings-page svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.8; }
+.settings-page :is(small, .pref-group p) { margin: 0; font-size: 12px; font-weight: 400; color: var(--text-muted); line-height: 1.65; }
+.settings-page .pref-error { color: var(--sem-red); }
+.settings-page :is(h2, summary) { font-size: 14px; font-weight: 600; margin: 0; }
+.settings-page h2, .pref-line, .pref-actions, .pref-actions > div { display: flex; align-items: center; gap: 8px; }
+.pref-field :is(input:not([type=range]), select, textarea):focus { outline: none; border-color: var(--ink-primary); }
+.settings-page :where(button, summary):focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.pref-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); margin: 0 0 20px; }
+.pref-tabs button {
+  display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
+  border: none; border-bottom: 2px solid transparent; padding: 10px 2px 12px; margin-bottom: -1px;
+  background: transparent; font-weight: 500; color: var(--text-muted);
+}
+.pref-tabs button[aria-pressed=true] { color: var(--text); border-color: currentColor; font-weight: 600; }
+.pref-tabs button:hover { color: var(--text); }
+.pref-tabs small { font-size: 11px; letter-spacing: .03em; }
+.pref-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(256px, 32%); gap: 18px; align-items: start; }
+.pref-form, .pref-group, .pref-field, .pref-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.pref-form { padding: 0; border: 0; margin: 0; }
+.pref-probe { position: sticky; top: 76px; background: var(--bg-canvas); }
+.pref-result { padding: 12px; border-radius: var(--radius-sm); background: var(--surface-subtle); max-height: 230px; overflow: auto; white-space: pre-wrap; }
+.pref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.pref-field { gap: 6px; color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+.pref-field :is(input:not([type=range]), select, textarea) {
+  width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 10px;
+  background: var(--surface); color: var(--text); font-weight: 400; line-height: 1.5;
+}
+.pref-field :is(input:not([type=range]), select) { height: 38px; padding-block: 0; }
+.pref-field textarea { resize: vertical; min-height: 72px; }
+.pref-field input[type=range] { width: 100%; accent-color: var(--ink-primary); margin: 0; height: 24px; cursor: pointer; }
+.pref-field ::placeholder { color: var(--text-muted); opacity: .85; }
+.pref-line { align-items: flex-end; }
+.pref-line > .pref-field { flex: 1; }
+.pref-line > button { height: 38px; }
+.pref-group > :is(.pref-line, .pref-field) + small { margin-top: -9px; }
+.pref-switch { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-weight: 500; cursor: pointer; }
+.pref-switch small { display: block; margin-top: 3px; }
+.pref-switch input {
+  appearance: none; margin: 0; border: 0; height: 21px; width: 36px; flex: none; border-radius: 15px;
+  background: var(--border-strong); padding: 3px; cursor: pointer;
+}
+.pref-switch input::after { display: block; content: ''; width: 15px; height: 15px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-xs); }
+.pref-switch input:checked { background: var(--ink-primary); }
+.pref-switch input:checked::after { transform: translateX(15px); background: var(--ink-inverse); }
+.pref-details summary { cursor: pointer; }
+.pref-details > :not(summary) { margin-top: 16px; }
+.pref-actions {
+  position: sticky; bottom: 0; z-index: 2; margin-top: 18px; padding: 14px 0;
+  border-top: 1px solid var(--border); background: var(--bg); color: var(--text-muted); font-size: 12.5px;
+}
+.pref-actions > div { flex: 1; }
+.is-mobile:not(.hide-tabbar) .pref-actions { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+[data-theme=dark] .settings-page { color-scheme: dark; }
+@container preferences (max-width: 720px) {
+  .pref-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pref-probe { position: static; }
+}
+@container preferences (max-width: 530px) {
+  .pref-tabs { gap: 4px; justify-content: space-between; margin-bottom: 14px; }
+  .pref-tabs button { font-size: 13px; gap: 4px; }
+  .pref-tabs small { display: none; }
+  .pref-layout .card { padding: 16px; }
+  .pref-grid { grid-template-columns: minmax(0, 1fr); }
+  .pref-actions { flex-wrap: wrap; justify-content: flex-end; padding: 10px 0; }
+  .pref-actions > div { flex: 1 1 78px; }
+  .pref-actions > div.pref-error { flex-basis: 100%; }
+  .settings-page .btn { min-height: 38px; padding-inline: 10px; }
+  .pref-field :is(input, textarea, select) { font-size: 16px; }
+}
+@container preferences (max-width: 305px) {
+  .pref-tabs svg { display: none; }
+  .pref-actions > div:empty { display: none; }
+}

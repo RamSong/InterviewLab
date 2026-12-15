@@ -1,0 +1,197 @@
+.live {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 500px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mobile-preview-host .live { height: 100%; }
+.live svg { width: 15px; height: 15px; flex: none; stroke-width: 1.8; }
+.live :is(button, summary, [tabindex]):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.live-header { flex: none; gap: 8px; }
+.live-header h1 {
+  margin: 0 auto 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-time { height: 28px; flex-shrink: 0; }
+.live-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--sem-red);
+}
+.live-body {
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  margin: 0 auto;
+  padding: 28px 28px max(28px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.live-simulation { max-width: 876px; }
+.live-split {
+  max-width: 1180px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.live-tabs { display: none; }
+.live .live-chat, .live-coach {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.live .sim-hero { color: var(--text-muted); font-size: 12.5px; }
+.live .sim-hero strong { display: block; font-size: 15px; color: var(--text); margin-bottom: 2px; }
+.live .coach-left-head, .live-coach-head { flex-wrap: wrap; gap: 6px; }
+.live .coach-left-head strong, .live-coach-head strong { display: flex; align-items: center; gap: 6px; }
+.live-log, .live-feedback { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.live-log > * { flex: none; }
+.live-log .btn-ghost { padding: 0 6px; }
+.live :is(.composer-bar, .voice-controls) { flex-wrap: wrap; gap: 6px; }
+.live .composer-bar { justify-content: flex-start; }
+.composer-send-group { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+.composer-shortcut { color: var(--text-muted); font-size: 11.5px; white-space: nowrap; }
+.live .composer-box { container: composer / inline-size; }
+@container composer (max-width: 390px) {
+  .composer-send-group { gap: 5px; }
+  .composer-shortcut { font-size: 10.5px; }
+  .live .composer-bar .btn-sm { padding-inline: 5px; }
+  .live .composer-bar .mic-label { display: none; }
+}
+.live textarea { display: block; resize: vertical; max-height: min(140px, 20dvh); }
+.live :is(textarea, input):is(:focus, :focus-visible) { outline: none; box-shadow: none; caret-color: var(--text); }
+.live-mic { border-radius: 999px; padding: 0 18px; height: 38px; }
+.immersive-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  overflow-y: auto;
+  text-align: center;
+  padding: clamp(18px, 4cqw, 44px) 14px;
+}
+.immersive-stage > * { flex-shrink: 0; }
+.immersive-stage .sim-wave-emblem { margin: 0; transform: scale(1.5); }
+.immersive-stage > strong { font-size: 18px; font-weight: 600; }
+.immersive-stage .voice-visualizer { margin: 4px 0; }
+.immersive-stage [role=status] { color: var(--text-secondary); min-height: 22px; }
+.immersive-controls { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+.immersive-controls .live-mic { height: 42px; border-radius: 22px; padding: 0 20px; }
+.immersive-caption { max-width: 44ch; font-size: 12.5px; color: var(--text-muted); }
+.immersive-caption summary { cursor: pointer; padding: 6px; }
+.immersive-caption p { text-align: left; line-height: 1.8; font-size: 14px; color: var(--text); }
+.immersive-stage .mobile-coach-banner { max-width: 320px; }
+.live-help, .live-status, .live-limit { font-size: 12px; color: var(--text-muted); }
+.live-help { margin-top: 12px; text-align: center; }
+.live-status { margin-bottom: 8px; }
+.live-limit { padding: 0 10px 4px; text-align: end; }
+.live-limit.live-danger { color: var(--sem-red); }
+.live-coach {
+  align-self: start;
+  max-height: 100%;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.live-coach-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.live-score-caption, .live-coach small { font-size: 12px; color: var(--text-muted); }
+.live-coach .pill { margin-left: 8px; vertical-align: middle; font-size: 11.5px; letter-spacing: normal; }
+.live-coach-head, .live-actions, .coach-revision-live { flex: none; }
+.coach-live-monitor { border-top: 1px solid var(--border-subtle); padding-top: 14px; }
+.coach-live-monitor h2 { margin: 6px 0 14px; font-size: 15px; }
+.coach-live-monitor ul { margin: 0 0 12px; padding: 0 0 16px; list-style: none; border-bottom: 1px solid var(--border-subtle); }
+.coach-live-monitor li { display: flex; gap: 10px; color: var(--text-muted); }
+.coach-live-monitor li + li { margin-top: 16px; }
+.coach-live-monitor li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  margin-top: 3px;
+}
+.coach-live-monitor .matched { color: var(--text); }
+.coach-live-monitor .matched > span { background: var(--ink-primary); color: var(--ink-inverse); border-color: var(--ink-primary); }
+.coach-live-monitor .matched svg { width: 11px; height: 11px; stroke-width: 2.5; }
+.coach-live-monitor small { display: block; margin-top: 3px; line-height: 1.65; }
+.coach-revision-live {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  margin-bottom: 12px;
+}
+.coach-dim-grid { display: grid; gap: 7px; margin: 12px 0 16px; }
+.coach-dim-grid > div {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr) 3em;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.coach-dim-grid strong { text-align: right; color: var(--text); }
+.live-feedback dt { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.live-hit { color: var(--sem-green); }
+.live-miss { color: var(--sem-amber); }
+.live-feedback dd, .live-feedback article {
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.live-feedback details { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; }
+.live-feedback summary { padding: 8px 12px; font-size: 12.5px; cursor: pointer; }
+.live-feedback summary:hover { background: var(--surface-hover); }
+.live-feedback summary svg { vertical-align: middle; margin-right: 6px; }
+.live-feedback article { padding: 4px 12px 0; }
+.live-actions { display: grid; gap: 8px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.live-actions .btn { white-space: normal; height: auto; min-height: 34px; }
+
+/* Follow the available width inside both the app sidebar and the phone preview. */
+@container (max-width: 740px) {
+  .live-body { padding: 14px 12px max(14px, env(safe-area-inset-bottom)); }
+  .live-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  .live-split[data-pane="chat"] .live-coach, .live-split[data-pane="coach"] .live-chat { display: none; }
+  .live-tabs, .live .mobile-coach-banner { display: flex; }
+  .live-tabs .seg-btn { flex: 1; min-height: 36px; }
+  .live .live-chat.coach-left { min-height: 0; }
+  .live .coach-left-head, .live .coach-composer, .live .coach-left-body, .live-coach { padding: 12px; }
+  .live .btn { min-height: 36px; }
+  .live .btn-sm { padding-inline: 8px; }
+  .live .sim-hero { padding: 8px 0 12px; margin-bottom: 12px; }
+  .live .live-header { padding: 0 10px; gap: 6px; }
+  .live-header button span { display: none; }
+  .live .live-voice { padding: 12px; }
+  .live .live-chat .composer-textarea, .live .composer-code { font-size: 16px; }
+  .live .composer-bar { padding: 6px; }
+}
+@media (max-height: 640px) {
+  .live-body { padding-block: 10px; }
+  .live .sim-hero { padding: 0 0 8px; margin-bottom: 8px; }
+  .live .sim-wave-emblem, .live-help { display: none; }
+  .live .live-chat { overflow-y: auto; }
+  .live .live-log { min-height: 120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live .sim-wave-emblem.active span, .live .voice-visualizer.listening i { animation: none; }
+}

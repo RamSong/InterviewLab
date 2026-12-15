@@ -1,0 +1,55 @@
+
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 构建及测试产物
+dist/
+build/
+out/
+release/
+artifacts/
+coverage/
+*.tsbuildinfo
+
+# 环境变量及敏感文件
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 本地数据库及用户数据
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+/data/
+/uploads/
+/recordings/
+
+# 日志及缓存
+logs/
+*.log
+.cache/
+.vite/
+tmp/
+temp/
+*.tmp
+
+# 编辑器及操作系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 本地 SDK 与参考资料
+/可用资源/

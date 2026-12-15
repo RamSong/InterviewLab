@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {buildApp} from '../src/app'
+import {loadEnv} from '../src/config/env'
+import {Settings} from '../src/config/settings'
+import {Store} from '../src/database/db'
+import {MASK,RuntimeSettingsSchema} from '@interviewlab/shared'
+const env=()=>loadEnv(process.cwd(),{DATABASE_PATH:':memory:',TENCENTCLOUD_SECRET_ID:'test-global',TENCENTCLOUD_SECRET_KEY:'test-secret',INTERVIEWLAB_LLM_API_KEY:'private-env-key'})
+function client(app:Awaited<ReturnType<typeof buildApp>>,initial=''){
+ let cookie=initial
+ const call=async (url:string,payload?:object,status=200,method:'GET'|'POST'|'PUT'=payload?'POST':'GET')=>{
+  const res=await app.inject({url:'/api/v1'+url,method,payload,headers:{cookie}})
+  if(res.headers['set-cookie'])cookie=String(res.headers['set-cookie']).split(';')[0]
+  assert.equal(res.statusCode,status,url+' '+res.statusCode+' '+(res.json().error?.message??''));assert.equal(res.json().success,status<300);assert.ok(res.json().requestId)
+  return res.json().data
+ }
+ return {call,cookie:()=>cookie}
+}
+const config={positionId:'java-backend',mode:'coaching'}
+
+test('health, scoped knowledge and retrieval, missing routes, cross-origin writes',async t=>{
+ const app=await buildApp(env());t.after(()=>app.close());const {call}=client(app)
+ assert.equal((await call('/health')).status,'ok');assert.equal((await call('/dashboard')).count,0)
+ const questions=await call('/questions?positionId=web-frontend');assert.ok(questions.length>=5);assert.ok(questions.every((q:{positionIds:string[]})=>q.positionIds.includes('web-frontend')))
+ const hits=await call('/retrieve',{query:'InnoDB B+树 叶子节点 磁盘',preferredIds:['kb-mysql-bplus']});assert.equal(hits[0].id,'kb-mysql-bplus');assert.ok(hits[0].source)
+ await call('/missing',undefined,404);await call('/interviews',{...config,positionId:'constructor'},400)
+ assert.equal((await app.inject({url:'/api/v1/settings/reset',method:'POST',headers:{origin:'https://other.example'},payload:{}})).statusCode,403)
+})
+test('settings and profile survive restart, authenticated cookie boundaries, no plain text secrets',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'il-'));const load=()=>loadEnv(process.cwd(),{DATA_DIR:dir,LLM_API_KEY:'server-only'})
+ let app=await buildApp(load());t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true})})
+ const a=client(app);await a.call('/profile',{name:'小林'},200,'PUT')
+ const s=await a.call('/settings');assert.ok(!JSON.stringify(s).includes('server-only'))
+ Object.assign(s.llm,{useCustom:true,baseUrl:'https://model.example/v1',apiKey:'private-test-value',model:'personal'})
+ const saved=await a.call('/settings',s,200,'PUT');assert.equal(saved.llm.apiKey,MASK)
+ saved.llm.model='edited';await a.call('/settings',saved,200,'PUT')
+ saved.llm.baseUrl='https://second.example';await a.call('/settings',saved,400,'PUT')
+ saved.llm.apiKey='';saved.llm.baseUrl='http://127.0.0.1:3000';await a.call('/settings',saved,400,'PUT')
+ await app.close();assert.ok(!readFileSync(load().db).includes('private-test-value'));app=await buildApp(load())
+ const b=client(app,a.cookie());assert.equal((await b.call('/profile')).name,'小林');assert.equal((await b.call('/settings')).llm.model,'edited')
+ const other=client(app,a.cookie()+'tamper');assert.equal((await other.call('/settings')).llm.apiKey,'');assert.notEqual((await other.call('/profile')).name,'小林')
+ assert.equal((await b.call('/settings/reset',{})).llm.useCustom,false)
+})
+test('independent and custom credentials cannot inherit secrets from env',()=>{
+ const store=new Store(env());try{
+ store.profile('owner');const prefs=new Settings(store,'owner');const draft=RuntimeSettingsSchema.parse({})
+ assert.equal(prefs.effective().tts.secretId,'test-global');draft.tencent.useCustom=true;draft.tencent.secretId='personal';draft.tencent.secretKey='personal-speech';draft.asr.useIndependentCreds=true
+ assert.equal(prefs.effective(draft).tts.secretId,'personal');assert.equal(prefs.effective(draft).asr.secretKey,'');assert.throws(()=>prefs.save(draft))
+ draft.asr.secretId='asr-id';draft.asr.secretKey='asr-secret';draft.llm.useCustom=true;draft.llm.baseUrl='https://example.org/v1';draft.llm.model='m';const masked=prefs.save(draft);prefs.save(masked)
+ assert.equal(prefs.effective().llm.apiKey,'');assert.equal(prefs.effective().asr.secretKey,'asr-secret');assert.equal(masked.asr.secretId,MASK)
+ }finally{store.db.close()}
+})
+test('simulation hides evaluation, rejects stale answers and persists scoped report',async t=>{
+ const app=await buildApp(env());t.after(()=>app.close());const {call}=client(app),other=client(app)
+ const session=await call('/interviews',{...config,mode:'simulation'});const url='/interviews/'+session.id
+ await other.call(url,undefined,404);await call(url+'/finish',{version:0},400)
+ const input={version:0,answer:'不知道'};const next=await call(url+'/answer',input);assert.equal(next.version,1);assert.equal(next.history.length,1)
+ assert.doesNotMatch(JSON.stringify(await call(url)),/coachAnalysis|totalScore|sampleAnswer|rubric|ragHits|feedback|queue/)
+ await call(url+'/answer',input,409);const done=await call(url+'/finish',{version:1});await call(url+'/finish',{version:1});assert.equal(done.reportId,session.id)
+ const report=await call('/reports/'+session.id);assert.equal(report.turns.length,1);assert.equal(report.turns[0].analysis.source,'rubric');assert.ok(report.turns[0].analysis.ragHits.length)
+ await other.call('/reports/'+session.id,undefined,404);assert.equal((await other.call('/reports')).length,0);assert.equal((await call('/progress?positionId=web-frontend')).count,0)
+ assert.equal((await call('/dashboard')).count,1);assert.equal((await call('/interviews',{...config,practice:'weak'})).current.questionId,session.current.questionId)
+})
+test('coaching replaces drafts, confirms once, ends with pending answer included',async t=>{
+ const app=await buildApp(env());t.after(()=>app.close());const {call}=client(app);const s=await call('/interviews',config);const url='/interviews/'+s.id
+ const first=await call(url+'/answer',{version:0,answer:'不知道'});assert.equal(first.history.length,0)
+ const answer=first.coachAnalysis.sampleAnswer;const better=await call(url+'/answer',{version:1,isRevision:true,answer});assert.equal(better.coachAnalysis.prevScore,first.coachAnalysis.totalScore);assert.ok(better.coachAnalysis.totalScore>first.coachAnalysis.totalScore)
+ const follow=await call(url+'/confirm-round',{version:2});assert.equal(follow.history[0].answer,answer);assert.equal(follow.current.followUp,1);await call(url+'/confirm-round',{version:2},409)
+ await call(url+'/answer',{version:3,answer:'再举一个例子'});await call(url+'/finish',{version:4});const report=await call('/reports/'+s.id);assert.equal(report.turns.length,2);assert.equal(report.turns[1].question,follow.current.question)
+})
+test('structured model response and end of queue generate a single complete report',async t=>{
+ const app=await buildApp(env(),async (_system,prompt)=>JSON.parse(prompt).turns?{highlights:['有依据'],improvements:['补充例子'],recommendation:'练习复述'}:{dimensions:{correctness:80,depth:80,logic:80,communication:80,fit:80},rubricHits:['r1'],hasMisconception:false,feedback:'依据明确',decision:'next_topic',decisionReason:'继续',dynamicFollowUpQuestion:''})
+ t.after(()=>app.close());const {call}=client(app);let s=await call('/interviews',{...config,mode:'simulation',projectSummary:'订单服务'});const url='/interviews/'+s.id
+ for(let i=0;i<4;i++)s=await call(url+'/answer',{version:i,answer:'我先解释原理'})
+ assert.equal(s.status,'completed');const report=await call('/reports/'+s.id);assert.equal(report.summarySource,'llm');assert.equal(report.overallScore,80);assert.ok(report.turns[2].question.includes('订单服务'))
+})
+
+test('both interview modes preserve standard and immersive interaction across a refresh', async t => {
+  const app = await buildApp(env())
+  t.after(() => app.close())
+  const { call } = client(app)
+  for (const mode of ['simulation', 'coaching']) {
+    for (const interaction of ['standard', 'immersive', 'voice', 'text']) {
+      const session = await call('/interviews', { ...config, mode, interaction })
+      const restored = await call('/interviews/' + session.id)
+      assert.equal(restored.config.interaction, interaction)
+      assert.equal(restored.config.mode, mode)
+    }
+  }
+  assert.equal((await call('/interviews', config)).config.interaction, 'standard')
+  await call('/interviews', { ...config, interaction: 'unknown' }, 400)
+})
