@@ -41,7 +41,7 @@ InterviewLab 是一款面向求职者的 AI 模拟面试与能力提升软件。
 
 `pnpm install`
 
-已有 `.env` 时直接使用。首次部署可将 `.env.example` 复制到运行目录的 `.env`，按需填写接口配置。进程环境变量优先。Windows 若禁用 PowerShell 脚本，请使用 `pnpm.cmd`。
+> 已有 `.env` 时直接使用。首次部署可将 `.env.example` 复制到运行目录的 `.env`，按需填写接口配置。进程环境变量优先。Windows 若禁用 PowerShell 脚本，请使用 `pnpm.cmd`。
 
 启动开发环境：
 
