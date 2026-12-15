@@ -1,6 +1,4 @@
-# 替换 RamSong/InterviewLab 的 .github/workflows/build-deploy.yml。
-# 兼容 InterviewLab Manager 1.0.1；保留工作流文件名和下方两个 Job 的显示名。
-
+# Password SSH 兼容版：保留现有 SSH_* Secrets，适配 Manager 1.0.1。
 name: 🚀 InterviewLab 自动构建与推送
 
 run-name: 🚀 构建 ${{ github.ref_name }} · #${{ github.run_number }} · ${{ github.actor }}
@@ -168,9 +166,8 @@ jobs:
   push:
     name: 📤 SSH 推送至芜湖测试服务器
     needs: build
-    if: vars.ILM_SSH_ENABLED == 'true' && github.repository == 'RamSong/InterviewLab' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') && github.ref_protected
+    if: github.repository == 'RamSong/InterviewLab' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     runs-on: ubuntu-24.04
-    environment: team-test
     permissions:
       actions: read
     concurrency:
@@ -178,76 +175,132 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 12
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: 下载本次构建的 Artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ${{ needs.build.outputs.package_name }}
-          path: ${{ runner.temp }}/ilm-out
-      - name: 签名并通过受限 SSH 密钥上传
+          path: upload
+
+      - name: 准备原有 SSH 密码认证
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sshpass
+
+      - name: SCP 上传、服务器校验并签名
         shell: bash
         env:
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          INCOMING_DIR: ${{ secrets.SSH_INCOMING_DIR }}
+          KNOWN: ${{ secrets.SSH_KNOWN_HOSTS }}
           NAME: ${{ needs.build.outputs.package_name }}
-          HOST: ${{ secrets.ILM_SSH_HOST }}
-          USERNAME: ${{ secrets.ILM_SSH_USER }}
-          PORT: ${{ secrets.ILM_SSH_PORT || '22' }}
-          KNOWN: ${{ secrets.ILM_KNOWN_HOSTS }}
-          PRIVATE_KEY: ${{ secrets.ILM_SSH_PRIVATE_KEY }}
-          SIGNING_KEY: ${{ secrets.ILM_UPLOAD_KEY }}
         run: |
           set -euo pipefail
           umask 077
-          cd "$RUNNER_TEMP/ilm-out"
-          if ! [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$PORT" =~ ^[0-9]{1,5}$ ]]; then
-            echo "SSH 主机、用户名或端口未配置或不合法" >&2
+          INCOMING_DIR=${INCOMING_DIR%/}
+          if ! [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ &&
+                  "$SSH_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ &&
+                  "$PORT" =~ ^[0-9]{1,5}$ &&
+                  "$INCOMING_DIR" =~ ^(/[A-Za-z0-9_.-]+)+/incoming/ssh$ &&
+                  "$INCOMING_DIR/" != *"/../"* && "$INCOMING_DIR/" != *"/./"* &&
+                  -n "$SSHPASS" ]]; then
+            echo "请核对原有 SSH Secrets；SSH_INCOMING_DIR 应为绝对路径并以 /incoming/ssh 结尾。" >&2
             exit 1
           fi
-          if (( 10#$PORT < 1 || 10#$PORT > 65535 )) || [[ -z "$KNOWN" || -z "$PRIVATE_KEY" ]]; then
-            echo "SSH 端口越界，或未配置固定服务器公钥或专用客户端密钥" >&2
+          if (( 10#$PORT < 1 || 10#$PORT > 65535 )); then
+            echo "SSH 端口越界。" >&2
             exit 1
           fi
-          [[ "$NAME" =~ ^InterviewLab-(main|dev)-linux-x64-[0-9]{8}-[0-9]{6}-[a-f0-9]{7}-r[0-9]+-a[0-9]+$ ]]
-          python3 - <<'PY'
-          import hashlib, hmac, json, os, pathlib
-          env = os.environ
-          path = pathlib.Path
-          manifest = path("manifest.json").read_bytes()
+          if ! [[ "$GITHUB_EVENT_NAME" == 'push' &&
+                  "$GITHUB_REPOSITORY" == 'RamSong/InterviewLab' &&
+                  "$GITHUB_REF_NAME" =~ ^(main|dev)$ &&
+                  "$GITHUB_REF" == "refs/heads/$GITHUB_REF_NAME" &&
+                  "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ &&
+                  "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ &&
+                  "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]*$ &&
+                  "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ &&
+                  "$NAME" =~ ^InterviewLab-(main|dev)-linux-x64-[0-9]{8}-[0-9]{6}-[a-f0-9]{7}-r[1-9][0-9]*-a[1-9][0-9]*$ ]]; then
+            echo "只接受本仓库 main/dev push 的同次构建包。" >&2
+            exit 1
+          fi
+
+          # 密码登录保持原样；有可信 known_hosts 时才改为严格锁定。
+          keydir=$(mktemp -d)
+          trap 'rm -f "$keydir/known_hosts"; rmdir "$keydir"' EXIT
+          ssh_opts=(
+            -o PreferredAuthentications=password,keyboard-interactive
+            -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=3
+          )
+          if [[ -n "$KNOWN" ]]; then
+            printf '%s\n' "$KNOWN" > "$keydir/known_hosts"
+            ssh_opts+=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keydir/known_hosts" -o GlobalKnownHostsFile=/dev/null)
+          else
+            ssh_opts+=(-o StrictHostKeyChecking=accept-new)
+          fi
+          unset KNOWN
+          TARGET="$SSH_USER@$HOST"
+          DEST="$INCOMING_DIR/$NAME-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$(date +%s)-$RANDOM"
+          sshpass -e ssh "${ssh_opts[@]}" -p "$PORT" "$TARGET" "umask 077; mkdir -- '$DEST'"
+          sshpass -e scp "${ssh_opts[@]}" -P "$PORT" \
+            "upload/$NAME.tar.gz" upload/manifest.json upload/SHA256SUMS "$TARGET:$DEST/"
+
+          # 上述远端参数均已限为明确的安全字符集。签名密钥只在服务器读取。
+          sshpass -e ssh -T "${ssh_opts[@]}" -p "$PORT" "$TARGET" \
+            "python3 - '$DEST' '$NAME' '$GITHUB_REF_NAME' '$GITHUB_SHA' '$GITHUB_RUN_ID' '$GITHUB_RUN_NUMBER' '$GITHUB_RUN_ATTEMPT'" <<'SERVER_PY'
+          import hashlib
+          import hmac
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          dst, name, branch, commit, run, number, attempt = sys.argv[1:]
+          dst = Path(dst)
+          if not dst.is_absolute() or dst.parent.name != "ssh" or dst.parent.parent.name != "incoming":
+              raise SystemExit("上传后校验失败：收件目录不是 Manager 的 incoming/ssh。")
+          home = dst.parents[2]
+          cfg = json.loads((home / "config.json").read_bytes())
+          repo, workflow, job = "RamSong/InterviewLab", "build-deploy.yml", "💿 编译与打包 Linux x64"
+          if (cfg.get("repository"), cfg.get("workflow"), cfg.get("buildJob")) != (repo, workflow, job) or cfg.get("branch") not in ("latest", branch):
+              raise SystemExit("Manager 来源设置不匹配，请先启用当前分支的真实 GitHub 工作流配置。")
+          try:
+              key = (home / "state/upload.key").read_bytes().strip()
+          except OSError:
+              raise SystemExit("现有 SSH 账号无法读取 Manager 签名密钥或 Manager 尚未初始化；不要放宽密钥权限。")
+          if len(key) < 32:
+              raise SystemExit("Manager 签名密钥无效。")
+
+          manifest = (dst / "manifest.json").read_bytes()
+          sums = (dst / "SHA256SUMS").read_bytes()
           m = json.loads(manifest)
-          branch = env["GITHUB_REF_NAME"]
-          if env["GITHUB_EVENT_NAME"] != "push" or env["GITHUB_REF"] != "refs/heads/" + branch or branch not in ("main", "dev"):
-              raise SystemExit("只允许 main/dev 的 push 产物进入签名流程")
-          if (m["repository"], m["branch"], m["commitSha"], m["packageName"]) != (env["GITHUB_REPOSITORY"], branch, env["GITHUB_SHA"], env["NAME"] + ".tar.gz"):
-              raise SystemExit("清单的来源、分支、提交或包名不匹配")
-          if (m["runId"], m["runAttempt"], m["runNumber"]) != tuple(int(env[v]) for v in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_RUN_NUMBER")):
-              raise SystemExit("清单与当前运行次数不匹配，请在原 push 运行选择 Re-run all jobs")
-          with open(env["NAME"]+".tar.gz", "rb") as f:
+          if (m.get("schemaVersion"), m.get("project"), m.get("repository"), m.get("platform"), m.get("branch"), m.get("commitSha"), m.get("packageName")) != (1, "InterviewLab", repo, "linux-x64", branch, commit, name + ".tar.gz"):
+              raise SystemExit("构建清单与本次分支、提交或包名不匹配。")
+          if tuple(str(m.get(k)) for k in ("runId", "runNumber", "runAttempt")) != (run, number, attempt):
+              raise SystemExit("构建清单的运行次数不匹配；请在原 push 运行选择 Re-run all jobs，不要只重跑 SSH。")
+          with (dst / (name + ".tar.gz")).open("rb") as f:
               digest = hashlib.file_digest(f, "sha256").hexdigest()
           sha = lambda b: hashlib.sha256(b).hexdigest()
-          sums = path("SHA256SUMS").read_bytes()
-          expected = f"{digest}  {env['NAME']}.tar.gz\n{sha(manifest)}  manifest.json\n".encode()
-          if not hmac.compare_digest(sums, expected):
-              raise SystemExit("上传前 SHA256 校验失败")
-          data = f"ILM/1\npush\nbuild-deploy.yml\n💿 编译与打包 Linux x64\n{sha(manifest)}\n{sha(sums)}\n".encode()
-          key = env["SIGNING_KEY"].strip().encode()
-          if len(key) < 32:
-              raise SystemExit("须填写 Manager state/upload.key 生成的签名密钥")
-          path(".ready").write_text(hmac.new(key, data, "sha256").hexdigest()+"\n")
-          PY
-          keydir=$(mktemp -d)
-          trap 'rm -f "$keydir/key" "$keydir/known_hosts"; rmdir "$keydir"' EXIT
-          printf '%s\n' "$PRIVATE_KEY" > "$keydir/key"
-          printf '%s\n' "$KNOWN" > "$keydir/known_hosts"
-          unset PRIVATE_KEY SIGNING_KEY KNOWN
-          tar --format=ustar -cf - manifest.json SHA256SUMS "$NAME.tar.gz" .ready |
-            ssh -F /dev/null -T -i "$keydir/key" -p "$PORT" \
-              -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o PreferredAuthentications=publickey \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keydir/known_hosts" \
-              -o GlobalKnownHostsFile=/dev/null -o ClearAllForwardings=yes \
-              -o ConnectTimeout=15 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
-              "$USERNAME@$HOST" receive
+          blob_line = f"{digest}  {name}.tar.gz\n".encode()
+          manifest_line = f"{sha(manifest)}  manifest.json\n".encode()
+          if not any(hmac.compare_digest(sums, expected) for expected in (blob_line, blob_line + manifest_line)):
+              raise SystemExit("服务器 SHA256 校验失败，未发布 .ready。")
 
-      - name: 记录 SSH 接收结果
-        if: success()
-        run: echo '已通过 SSH 接收器验签；是否入库、部署请到 Manager 核对。' >> "$GITHUB_STEP_SUMMARY"
+          message = f"ILM/1\npush\n{workflow}\n{job}\n{sha(manifest)}\n{sha(sums)}\n".encode()
+          ready = hmac.new(key, message, "sha256").hexdigest() + "\n"
+          tmp = dst / ".ready.tmp"
+          fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+          with os.fdopen(fd, "w", encoding="ascii") as f:
+              f.write(ready)
+              f.flush()
+              os.fsync(f.fileno())
+          os.replace(tmp, dst / ".ready")
+          print("上传、SHA256 和接收标记已完成；入库与部署以 Manager 为准。")
+          SERVER_PY
 
-      - name: 记录 SSH 失败后的备用路径
+      - name: SSH 失败时保留下载退路
         if: failure()
-        run: echo 'SSH 未完成。Build 的 Artifact 不受影响，请在 Manager 中主动下载。' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'SSH 未完成，已上传至 GitHub 的 Artifact 不受影响，可在 Manager 主动下载。' >> "$GITHUB_STEP_SUMMARY"
+
