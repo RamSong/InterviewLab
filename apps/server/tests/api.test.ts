@@ -314,3 +314,81 @@ test('personalized questions are generated alongside evaluation and archived',as
  }
  assert.equal(calls,6);assert.equal((await call('/reports/'+s.id)).turnCount,4)
 })
+
+
+test('zero-env startup defaults to browser speech, random role questions, and local RAG evaluation', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'il-no-env-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const empty = loadEnv(root, { DATABASE_PATH: ':memory:', KNOWLEDGE_DIR: join(process.cwd(), 'knowledge') })
+  const app = await buildApp(empty)
+  t.after(() => app.close())
+  const { call } = client(app)
+  const settings = await call('/settings')
+  assert.equal(settings.hasEnvLlm, false)
+  assert.equal(settings.hasEnvTencent, false)
+  assert.equal(settings.hasEnvDecision, false)
+  assert.equal(settings.asr.mode, 'browser')
+  assert.equal(settings.tts.mode, 'browser')
+  assert.equal(settings.tts.browserVoice, '')
+  const cloud = env().defaults
+  assert.equal(cloud.asr.mode, 'realtime_ws')
+  assert.equal(cloud.tts.mode, 'tencent')
+  for (const browser of [false, true, false]) {
+    settings.tts.mode = browser ? 'browser' : 'tencent'
+    settings.tts.browserVoice = 'Microsoft Xiaoxiao'
+    settings.asr.mode = browser ? 'browser' : 'realtime_ws'
+    await call('/settings', settings, 200, 'PUT')
+    const saved = await call('/settings')
+    assert.equal(saved.asr.mode, settings.asr.mode)
+    assert.equal(saved.tts.mode, settings.tts.mode)
+    assert.equal(saved.tts.browserVoice, settings.tts.browserVoice)
+  }
+  const defaults = await call('/settings/reset', {})
+  assert.equal(defaults.asr.mode, 'browser')
+  assert.equal(defaults.tts.mode, 'browser')
+  assert.equal(defaults.tts.browserVoice, '')
+  const status = await call('/settings/test-llm', {})
+  assert.equal(status.local, true)
+  assert.equal(status.elapsedMs, 0)
+  assert.match(status.reply, /本地知识库 RAG/)
+  defaults.debug.enabled = true
+  await call('/settings', defaults, 200, 'PUT')
+  const bank = catalog(empty.knowledge).byPosition[config.positionId].questions
+  for (const questionMode of ['ai', 'bank']) {
+    const mode = questionMode === 'ai' ? 'simulation' : 'coaching'
+    let session = await call('/interviews', { ...config, mode, questionMode, interviewerId: 'coach' })
+    const path = '/interviews/' + session.id
+    const ids = new Set<string>()
+    for (const phase of ['early', 'mid', 'late', 'late']) {
+      assert.equal(session.current.followUp, 0)
+      assert.equal(session.debugMeta.llmMs, undefined)
+      assert.equal(session.debugMeta.decision.used, false)
+      assert.equal(session.debugMeta.decision.phase, phase)
+      const q = bank.find(item => item.id === session.current.questionId)
+      assert.ok(q)
+      assert.equal(q.phase, phase)
+      ids.add(q.id)
+      for (const answer of ['不知道', q.sampleAnswers.excellent]) {
+        session = await call(path + '/answer', { answer, version: session.version })
+        assert.equal(session.debugMeta.llmMs, undefined)
+        if (mode === 'coaching') {
+          assert.equal(session.coachAnalysis.source, 'rubric')
+          assert.match(session.coachAnalysis.feedback, /AI 指导教练/)
+          session = await call(path + '/confirm-round', { version: session.version })
+        } else assert.equal(session.coachAnalysis, undefined)
+      }
+    }
+    assert.equal(ids.size, 4)
+    assert.equal(session.status, 'completed')
+    const report = await call('/reports/' + session.reportId)
+    assert.equal(report.summarySource, 'rubric')
+    assert.equal(report.turnCount, 8)
+    const first = report.turns[0].analysis
+    assert.equal(first.source, 'rubric')
+    assert.ok(first.ragHits.length > 0)
+    assert.match(first.feedback, /本地 RAG 评估/)
+    assert.ok(first.totalScore < 30 && first.totalScore < report.turns[1].analysis.totalScore)
+    assert.ok(report.highlights.length && report.improvements.length && report.recommendation.trim())
+    assert.ok(report.overallScore >= 0 && report.overallScore <= 100)
+  }
+})

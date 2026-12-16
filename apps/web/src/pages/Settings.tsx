@@ -18,7 +18,8 @@ import {
 } from 'lucide-react'
 import { MASK, RuntimeSettingsSchema, type PublicSettingsView } from '@interviewlab/shared'
 import { api } from '../lib/api'
-import { audioDevice, playSpeech, record, stopSpeech } from '../lib/audio'
+import { audioDevice, effectiveAsrMode, effectiveTtsMode, hasTencentSpeechCreds, playSpeech, record, stopSpeech } from '../lib/audio'
+import type { BrowserVoiceOption } from '../lib/browser-speech'
 import './settings.css'
 
 type Props = { settings: PublicSettingsView; onChange: (settings: PublicSettingsView) => void }
@@ -310,7 +311,7 @@ function ModelFields({
               ? '支持兼容 OpenAI 的服务。'
               : settings.hasEnvLlm
                 ? `服务端默认模型 · ${settings.envModel}`
-                : '服务端未配置模型，请填写自定义模型。'
+                : '未配置服务端模型，使用岗位题库与本地 RAG 匹配估分。未配置决策模型时按阶段随机抽题。'
           }
         />
         {llm.useCustom && (
@@ -418,12 +419,13 @@ function ModelFields({
 }
 
 function AsrFields({
-  asr,
+  settings,
   update,
 }: {
-  asr: PublicSettingsView['asr']
+  settings: PublicSettingsView
   update: (values: Partial<PublicSettingsView['asr']>) => void
 }) {
+  const { asr } = settings
   const realtime = asr.mode === 'realtime_ws'
   const browser = asr.mode === 'browser'
   return (
@@ -437,7 +439,7 @@ function AsrFields({
             options={[
               ['realtime_ws', '腾讯云 · 实时识别'],
               ['sentence', '腾讯云 · 一句话识别'],
-              ['browser', '浏览器识别'],
+              ['browser', '浏览器内置识别'],
             ]}
             change={(mode) =>
               update({
@@ -458,6 +460,9 @@ function AsrFields({
             ]}
           />
         </div>
+        {!browser && !hasTencentSpeechCreds(settings, 'asr') && (
+          <small>未配置腾讯云凭据，自动使用浏览器内置识别。音频可能由浏览器提供商在线处理。</small>
+        )}
         {realtime && (
           <Field label={`静音断句时长 · ${asr.vadSilenceMs} 毫秒`}>
             <input
@@ -516,20 +521,57 @@ function TtsFields({
 }) {
   const { tts } = settings
   const [custom, setCustom] = useState(!voices.some(([id]) => id === tts.voiceType))
+  const browser = tts.mode === 'browser'
+  const [sysVoices, setSysVoices] = useState<BrowserVoiceOption[]>([])
+  const [voiceError, setVoiceError] = useState('')
+  useEffect(() => {
+    if (!browser) return
+    let active = true
+    setVoiceError('')
+    import('../lib/browser-speech').then(m => m.listBrowserVoices()).then(options => {
+      if (active) setSysVoices(options)
+    }).catch(() => {
+      if (active) setVoiceError('无法获取系统音色列表，试听时将尝试使用系统默认语音。')
+    })
+    return () => { active = false }
+  }, [browser])
   return (
     <>
       <section className="card pref-group">
         <Switch label="启用语音合成" checked={tts.enabled} change={(enabled) => update({ enabled })} />
+        <Choice
+          label="合成方式"
+          value={tts.mode}
+          change={mode => update({ mode })}
+          options={[
+            ['tencent', '腾讯云 · 自然语音'],
+            ['browser', '浏览器 / 系统内置语音'],
+          ]}
+        />
         <Switch label="自动朗读面试问题" checked={tts.autoPlay} change={(autoPlay) => update({ autoPlay })} />
         <Switch
           label="开始录音时打断朗读"
           checked={tts.autoInterrupt}
           change={(autoInterrupt) => update({ autoInterrupt })}
         />
-        <DevicePicker kind="audiooutput" />
-        <small>使用腾讯云自然语音，未配置凭据时仅显示文字。</small>
+        {browser ? <small>使用系统默认扬声器。部分在线音色需要联网，音色列表随设备变化。</small> : <>
+          <DevicePicker kind="audiooutput" />
+          {!hasTencentSpeechCreds(settings, 'tts') && <small>未配置腾讯云凭据，自动使用浏览器 / 系统内置语音。</small>}
+        </>}
       </section>
       <section className="card pref-group">
+        {browser ? <>
+          <h2>系统内置音色</h2>
+          <PreferenceDropdown label="系统发音人" value={tts.browserVoice}
+            onChange={browserVoice => update({ browserVoice })}
+            options={[
+              { id: '', name: '系统自动匹配中文语音' },
+              ...(tts.browserVoice && !sysVoices.some(v => v.id === tts.browserVoice)
+                ? [{id: tts.browserVoice, name: '原音色不可用，将自动匹配'}] : []),
+              ...sysVoices.map(v => ({ id: v.id, name: v.name, meta: v.local ? '本地' : '在线' })),
+            ]} />
+          {voiceError && <small className="pref-error">{voiceError}</small>}
+        </> : <>
         <h2>腾讯云音色</h2>
         <PreferenceDropdown label="发音人" value={custom ? '' : String(tts.voiceType)}
           onChange={id => {
@@ -552,6 +594,7 @@ function TtsFields({
             />
           </Field>
         )}
+        </>}
         <div className="pref-grid">
           <Field label={`语速 · ${tts.speed}`}>
             <input
@@ -573,6 +616,7 @@ function TtsFields({
               onChange={(e) => update({ volume: +e.target.value })}
             />
           </Field>
+          {!browser && <>
           <Choice
             label="采样率"
             value={tts.sampleRate}
@@ -592,12 +636,13 @@ function TtsFields({
               ['mp3', 'MP3'],
             ]}
           />
+          </>}
         </div>
-        <small>
+        {!browser && <small>
           {tts.voiceType < 200000 && tts.sampleRate === 24000
             ? '当前音色不支持 24 kHz，服务端将使用 16 kHz。'
             : '音色可用性和采样率取决于腾讯云账号已开通的服务。'}
-        </small>
+        </small>}
       </section>
     </>
   )
@@ -616,7 +661,10 @@ export function Settings({ settings, onChange }: Props) {
   const recorder = useRef<Awaited<ReturnType<typeof record>> | null>(null)
   const run = useRef(0)
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
-  const realtime = tab === 'asr' && draft.asr.mode === 'realtime_ws'
+  const localModel = !draft.llm.useCustom && !settings.hasEnvLlm
+  const localAsr = tab === 'asr' && effectiveAsrMode(draft) === 'browser'
+  const localTts = tab === 'tts' && effectiveTtsMode(draft) === 'browser'
+  const realtime = tab === 'asr' && effectiveAsrMode(draft) === 'realtime_ws'
   const needsSave = realtime && dirty
   const isAudio = ['正在连接麦克风', '录音中', '识别中', '正在朗读'].includes(busy)
   const disabled = (tab === 'asr' && !draft.asr.enabled) || (tab === 'tts' && !draft.tts.enabled)
@@ -761,12 +809,13 @@ export function Settings({ settings, onChange }: Props) {
         true,
       )
     void request(
-      '正在等待模型回复',
+      localModel ? '正在检查配置' : '正在等待模型回复',
       async () => {
-        const response = await api<{ reply: string; elapsedMs: number }>('/settings/test-llm', {
+        const response = await api<{ reply: string; elapsedMs: number; local?: boolean }>('/settings/test-llm', {
           settings: draft,
-          message,
+          message: localModel ? undefined : message,
         })
+        if (response.local) return response.reply
         return `连接成功 · ${response.elapsedMs} ms\n${response.reply}`
       },
       true,
@@ -823,18 +872,18 @@ export function Settings({ settings, onChange }: Props) {
               <Field label="超时（毫秒）"><input type="number" min={500} max={15000} value={draft.decision.timeoutMs} onChange={e=>update('decision',{timeoutMs:Number(e.target.value)})}/></Field>
             </>}
           </section>}
-          {tab === 'asr' && <AsrFields asr={draft.asr} update={(value) => update('asr', value)} />}
+          {tab === 'asr' && <AsrFields settings={draft} update={(value) => update('asr', value)} />}
           {tab === 'tts' && <TtsFields settings={draft} update={(value) => update('tts', value)} />}
-          {(tab === 'tts' || (tab === 'asr' && draft.asr.mode !== 'browser')) && (
+          {((tab === 'tts' && draft.tts.mode !== 'browser') || (tab === 'asr' && draft.asr.mode !== 'browser')) && (
             <Credentials target={tab} settings={draft} update={update} query={query} />
           )}
         </fieldset>
         <section className="card pref-group pref-probe">
           <h2>
             <AudioLines />
-            {tab === 'llm' ? '连接测试' : tab === 'asr' ? '识别测试' : '音色试听'}
+            {tab === 'llm' ? (localModel ? '本地模式' : '连接测试') : tab === 'asr' ? '识别测试' : '音色试听'}
           </h2>
-          {tab === 'llm' && (
+          {tab === 'llm' && !localModel && (
             <Field label="测试消息">
               <textarea
                 rows={4}
@@ -865,6 +914,9 @@ export function Settings({ settings, onChange }: Props) {
           <p>
             {disabled
               ? `请先启用语音${tab === 'asr' ? '识别' : '合成'}。`
+              : localAsr ? '使用浏览器默认麦克风，识别服务可能需要联网。'
+              : localTts ? '使用浏览器和系统语音试听，不请求腾讯云。'
+              : tab === 'llm' && localModel ? '未配置大语言模型。可使用岗位题库、本地知识检索与规则估分。'
               : needsSave
                 ? '实时识别使用已保存的设置。请先保存当前更改。'
                 : realtime
@@ -888,14 +940,14 @@ export function Settings({ settings, onChange }: Props) {
                 !!busy ||
                 needsSave ||
                 disabled ||
-                (tab === 'llm' && !message.trim()) ||
+                (tab === 'llm' && !localModel && !message.trim()) ||
                 (tab === 'tts' && !sample.trim())
               }
             >
               {tab === 'llm' ? (
                 <>
                   <Send />
-                  测试连接
+                  {localModel ? '查看本地模式' : '测试连接'}
                 </>
               ) : tab === 'asr' ? (
                 <>

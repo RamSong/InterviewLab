@@ -21,11 +21,25 @@ export function audioDevice(kind: Device, id?: string): string {
   return deviceIds[kind] ?? ''
 }
 
+export function hasTencentSpeechCreds(s: PublicSettingsView, target: 'asr' | 'tts') {
+  return Boolean(s.hasEnvTencent || s.tencent.useCustom || s[target].useIndependentCreds)
+}
+
+export function effectiveAsrMode(s: PublicSettingsView) {
+  return s.asr.mode === 'browser' || !hasTencentSpeechCreds(s, 'asr') ? 'browser' : s.asr.mode
+}
+
+export function effectiveTtsMode(s: PublicSettingsView) {
+  return s.tts.mode === 'browser' || !hasTencentSpeechCreds(s, 'tts') ? 'browser' : 'tencent'
+}
+
 let playback: AbortController | undefined
 
 export function stopSpeech(): void {
   playback?.abort()
   playback = undefined
+  if (typeof window !== 'undefined' && window.speechSynthesis &&
+      (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel()
 }
 
 async function playSegments(text:string,settings:PublicSettingsView,signal:AbortSignal){
@@ -84,6 +98,11 @@ export async function playSpeech(text: string, settings: PublicSettingsView): Pr
   playback = controller
   const { signal } = controller
   try {
+    if (effectiveTtsMode(settings) === 'browser') {
+      const { browserSpeak } = await import('./browser-speech')
+      await browserSpeak(text, settings, signal)
+      return
+    }
     await Promise.race([
       playSegments(text, settings, signal),
       new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true })),
@@ -91,53 +110,6 @@ export async function playSpeech(text: string, settings: PublicSettingsView): Pr
   } finally {
     controller.abort()
     if (playback === controller) playback = undefined
-  }
-}
-
-interface Recognition {
-  lang: string
-  continuous: boolean
-  interimResults: boolean
-  onresult: (event: { results: SpeechRecognitionResultList }) => void
-  onerror: (event: { error: string }) => void
-  onend: () => void
-  start(): void
-  stop(): void
-  abort(): void
-}
-type RecognitionConstructor = new () => Recognition
-
-function browserRecord(lang: string, onText: TextHandler, onError: TextHandler, onEnd: () => void): Recorder {
-  const browser = window as Window & {
-    SpeechRecognition?: RecognitionConstructor
-    webkitSpeechRecognition?: RecognitionConstructor
-  }
-  const NativeRecognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
-  if (!NativeRecognition) throw new Error('浏览器不支持语音识别，请改用腾讯云识别。')
-  const recognition = new NativeRecognition()
-  let ended = false
-  recognition.lang = lang
-  recognition.continuous = true
-  recognition.interimResults = true
-  recognition.onresult = ({ results }) => {
-    if (!ended) onText(Array.from(results, (item) => item[0].transcript).join(''))
-  }
-  recognition.onerror = ({ error }) => {
-    if (!ended) onError(error === 'not-allowed' ? '未获得麦克风权限。' : `浏览器语音识别失败（${error}）`)
-  }
-  recognition.onend = () => {
-    if (!ended) onEnd()
-    ended = true
-  }
-  recognition.start()
-  return {
-    stop() {
-      if (!ended) recognition.stop()
-    },
-    cancel() {
-      ended = true
-      recognition.abort()
-    },
   }
 }
 
@@ -199,8 +171,10 @@ export async function record(
   const { asr } = settings
   if (!asr.enabled) throw new Error('请先在设置中开启语音识别。')
   if (settings.tts.autoInterrupt) stopSpeech()
-  if (asr.mode === 'browser')
+  if (effectiveAsrMode(settings) === 'browser') {
+    const { browserRecord } = await import('./browser-speech')
     return browserRecord(asr.engineType === '16k_en' ? 'en-US' : 'zh-CN', onText, onError, onEnd)
+  }
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
     throw new Error('无法录音，请在支持音频处理的浏览器中使用 HTTPS 或本机地址访问。')
   }

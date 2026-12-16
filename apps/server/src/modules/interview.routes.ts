@@ -16,7 +16,8 @@ export function interviewRoutes(app:FastifyInstance,store:Store,complete?:Contex
   const assets=store.assetsFor(owner),bundle=assets.byPosition[position]
   ensure(bundle,'该岗位不存在或已停用')
   const {llm,decision,debug}=new Settings(store,owner).effective()
-  const ctx:Context={meta:assets.meta,questions:bundle.questions,weakTopics:weak?progress(store,owner,position).weakTopics:[],
+  const hasLlm = Boolean(complete || (llm.baseUrl && llm.model))
+  const ctx:Context={hasLlm,meta:assets.meta,questions:bundle.questions,weakTopics:weak?progress(store,owner,position).weakTopics:[],
    debug:debug.enabled?{serverMs:0}:undefined,
    retrieve:(q,ids,p)=>retrieve(assets,q,ids,p),
    decideQuestion:decision.apiKey&&decision.baseUrl?(input,qs)=>decideBankQuestion(decision,input,qs):undefined,
