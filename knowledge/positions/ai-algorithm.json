@@ -206,6 +206,81 @@
         "分层抽样并比较不同阈值的覆盖率及误答率。",
         "用灰度、拒答和回流机制控制上线风险。"
       ]
+    },
+    {
+      "id": "kb-ai-fit",
+      "title": "识别过拟合",
+      "domain": "AI 算法",
+      "source": "Deep Learning 第七章",
+      "version": "1",
+      "summary": "检查训练和验证差距的变化。排除分布偏移和数据泄漏",
+      "keyPoints": [
+        "检查训练和验证差距的变化",
+        "排除分布偏移和数据泄漏",
+        "用早停、权重衰减或数据增强限制过拟合",
+        "用独立测试集评估泛化能力"
+      ],
+      "keywords": [
+        "训练",
+        "验证",
+        "分布",
+        "泄漏",
+        "早停",
+        "衰减",
+        "增强",
+        "测试集",
+        "泛化"
+      ]
+    },
+    {
+      "id": "kb-ai-loss",
+      "title": "交叉熵的数值稳定性",
+      "domain": "AI 算法",
+      "source": "PyTorch CrossEntropyLoss",
+      "version": "1",
+      "summary": "Softmax 将 logits 归一化为概率。单标签交叉熵是正确类别的负对数概率",
+      "keyPoints": [
+        "Softmax 将 logits 归一化为概率",
+        "单标签交叉熵是正确类别的负对数概率",
+        "减去最大值不改变归一化结果且避免指数上溢",
+        "直接用 logsumexp 减去目标 logit 避免先取极小概率再取对数"
+      ],
+      "keywords": [
+        "softmax",
+        "概率",
+        "负对数",
+        "类别",
+        "最大值",
+        "溢出",
+        "logsumexp",
+        "对数"
+      ]
+    },
+    {
+      "id": "kb-ai-lora",
+      "title": "LoRA 微调成本",
+      "domain": "AI 算法",
+      "source": "Hu 等，LoRA: Low-Rank Adaptation of Large Language Models",
+      "version": "1",
+      "summary": "冻结原始权重矩阵。使用两个低秩矩阵的乘积表示增量",
+      "keyPoints": [
+        "冻结原始权重矩阵",
+        "使用两个低秩矩阵的乘积表示增量",
+        "对 m×n 权重，秩 r 对应 r(m+n) 个可训练参数",
+        "根据验证集和显存选择秩，部署时可合并增量"
+      ],
+      "keywords": [
+        "冻结",
+        "权重",
+        "低秩",
+        "增量",
+        "参数",
+        "秩",
+        "r(m+n)",
+        "验证集",
+        "显存",
+        "合并"
+      ]
     }
   ],
   "questions": [
@@ -289,7 +364,8 @@
       "misconceptions": [
         "认为增加召回段落数量一定能提高答案准确率。",
         "只评估最终生成结果，忽略相关证据是否被召回。"
-      ]
+      ],
+      "phase": "mid"
     },
     {
       "id": "q-ai-trans-02",
@@ -364,7 +440,8 @@
       "misconceptions": [
         "认为缩放后每个点积都落在 0 到 1 之间。",
         "把点积的方差与标准差混淆，直接除以 d_k。"
-      ]
+      ],
+      "phase": "early"
     },
     {
       "id": "q-ai-async-03",
@@ -437,7 +514,8 @@
       "misconceptions": [
         "把异步调度等同于自动限流。",
         "只限制活动请求数，却提前为全部输入创建等待任务。"
-      ]
+      ],
+      "phase": "mid"
     },
     {
       "id": "q-ai-eval-04",
@@ -511,7 +589,8 @@
       "misconceptions": [
         "用返回结果总数作为召回率的分母。",
         "把忠实于上下文等同于答案一定正确。"
-      ]
+      ],
+      "phase": "late"
     },
     {
       "id": "q-ai-proj-01",
@@ -581,7 +660,8 @@
       "misconceptions": [
         "没有定位失败环节就启动微调。",
         "只评召回，不看生成忠实度。"
-      ]
+      ],
+      "phase": "late"
     },
     {
       "id": "q-ai-hr-01",
@@ -650,7 +730,206 @@
       "misconceptions": [
         "用总体平均分掩盖高风险错误。",
         "承诺零误判却缺少兜底。"
-      ]
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-ai-fit-01",
+      "stage": "基础概念",
+      "phase": "early",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "识别过拟合",
+      "question": "训练损失下降而验证损失上升，如何判断并改进？",
+      "knowledgeIds": [
+        "kb-ai-fit"
+      ],
+      "competencyId": "dl-basic",
+      "misconceptions": [
+        "训练损失低代表泛化一定好",
+        "验证集越小评估越准"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "检查训练和验证差距的变化",
+          "keywords": [
+            "训练",
+            "验证"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "排除分布偏移和数据泄漏",
+          "keywords": [
+            "分布",
+            "泄漏"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "用早停、权重衰减或数据增强限制过拟合",
+          "keywords": [
+            "早停",
+            "衰减",
+            "增强"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "用独立测试集评估泛化能力",
+          "keywords": [
+            "测试集",
+            "泛化"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "怎样选择早停轮次？",
+        "deep": "正则化过强会怎样？",
+        "wrong": "测试集能用来反复调参吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "检查训练和验证差距的变化。排除分布偏移和数据泄漏。用早停、权重衰减或数据增强限制过拟合。用独立测试集评估泛化能力。",
+        "shallow": "检查训练和验证差距的变化",
+        "wrong": "训练损失低代表泛化一定好"
+      }
+    },
+    {
+      "id": "q-ai-loss-01",
+      "stage": "基础概念",
+      "phase": "early",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "交叉熵的数值稳定性",
+      "question": "为什么分类训练常直接将 logits 传给交叉熵函数？",
+      "knowledgeIds": [
+        "kb-ai-loss"
+      ],
+      "competencyId": "dl-basic",
+      "misconceptions": [
+        "应先执行两次 Softmax",
+        "平移所有 logits 改变概率"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "Softmax 将 logits 归一化为概率",
+          "keywords": [
+            "softmax",
+            "概率"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "单标签交叉熵是正确类别的负对数概率",
+          "keywords": [
+            "负对数",
+            "类别"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "减去最大值不改变归一化结果且避免指数上溢",
+          "keywords": [
+            "最大值",
+            "溢出"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "直接用 logsumexp 减去目标 logit 避免先取极小概率再取对数",
+          "keywords": [
+            "logsumexp",
+            "对数"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "极大的 logit 会发生什么？",
+        "deep": "怎样推导对 logits 的梯度？",
+        "wrong": "能否重复做 Softmax？"
+      },
+      "sampleAnswers": {
+        "excellent": "Softmax 将 logits 归一化为概率。单标签交叉熵是正确类别的负对数概率。减去最大值不改变归一化结果且避免指数上溢。直接用 logsumexp 减去目标 logit 避免先取极小概率再取对数。",
+        "shallow": "Softmax 将 logits 归一化为概率",
+        "wrong": "应先执行两次 Softmax"
+      }
+    },
+    {
+      "id": "q-ai-lora-01",
+      "stage": "进阶原理",
+      "phase": "mid",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "LoRA 微调成本",
+      "question": "如何估算 LoRA 训练参数量并确定秩？",
+      "knowledgeIds": [
+        "kb-ai-lora"
+      ],
+      "competencyId": "eval-opt",
+      "misconceptions": [
+        "LoRA 删除大部分基础权重",
+        "秩越大泛化必然越好"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "冻结原始权重矩阵",
+          "keywords": [
+            "冻结",
+            "权重"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "使用两个低秩矩阵的乘积表示增量",
+          "keywords": [
+            "低秩",
+            "增量"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "对 m×n 权重，秩 r 对应 r(m+n) 个可训练参数",
+          "keywords": [
+            "参数",
+            "秩",
+            "r(m+n)"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "根据验证集和显存选择秩，部署时可合并增量",
+          "keywords": [
+            "验证集",
+            "显存",
+            "合并"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "A 和 B 的形状分别是什么？",
+        "deep": "量化后合并需要考虑什么？",
+        "wrong": "是否减少了原模型的参数量？"
+      },
+      "sampleAnswers": {
+        "excellent": "冻结原始权重矩阵。使用两个低秩矩阵的乘积表示增量。对 m×n 权重，秩 r 对应 r(m+n) 个可训练参数。根据验证集和显存选择秩，部署时可合并增量。",
+        "shallow": "冻结原始权重矩阵",
+        "wrong": "LoRA 删除大部分基础权重"
+      }
     }
   ]
 }

@@ -27,6 +27,7 @@
   background: var(--surface); color: var(--text); font-weight: 400; line-height: 1.5;
 }
 .pref-field :is(input:not([type=range]), select) { height: 38px; padding-block: 0; }
+.pref-field .dropdown-trigger { height: 38px; }
 .pref-field textarea { resize: vertical; min-height: 72px; }
 .pref-field input[type=range] { width: 100%; accent-color: var(--ink-primary); margin: 0; height: 24px; cursor: pointer; }
 .pref-field ::placeholder { color: var(--text-muted); opacity: .85; }

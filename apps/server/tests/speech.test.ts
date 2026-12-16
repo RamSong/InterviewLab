@@ -96,7 +96,7 @@ test('synthesis preserves long multilingual input and returns all ordered segmen
     audio.push(segment)
     return response({ Audio: segment })
   })
-  const speech = await synthesizeSpeech(text, { ...tts, codec: 'mp3', sampleRate: 24000 })
+  const speech = await synthesizeSpeech(text, { ...tts, voiceType: 101001, codec: 'mp3', sampleRate: 24000 })
   assert.ok(chunks.length > 1)
   assert.ok(chunks[0].Text.endsWith('。'))
   assert.equal(chunks.map((c) => c.Text).join(''), text)
@@ -104,7 +104,7 @@ test('synthesis preserves long multilingual input and returns all ordered segmen
     chunks.every(
       (c) =>
         c.Codec === 'mp3' &&
-        c.VoiceType === tts.voiceType &&
+        c.VoiceType === 101001 &&
         Buffer.byteLength(c.Text) <= 450 &&
         Buffer.from(c.Text).toString() === c.Text,
     ),

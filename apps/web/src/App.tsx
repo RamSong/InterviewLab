@@ -9,7 +9,9 @@ import type {
   UserProfile,
 } from '@interviewlab/shared'
 import { BrandMark, navigation, type Destination } from './components/Icons'
-import { api } from './lib/api'
+import { api, refreshMeta } from './lib/api'
+import {setDebug} from './lib/debug'
+import {DebugOverlay} from './components/DebugOverlay'
 import { Home } from './pages/Home'
 import { Profile, Setup } from './pages/Setup'
 import { KnowledgeCenter, Practice, practiceOptions, type PracticeId } from './pages/Training'
@@ -189,6 +191,7 @@ export function App() {
       setBusy(false)
     }
   }
+  useLayoutEffect(()=>{setDebug(!!data?.settings.debug.enabled)},[data?.settings.debug.enabled])
   if (!data)
     return (
       <main className="workspace-loading">
@@ -220,6 +223,7 @@ export function App() {
     )
 
   const { meta, profile, settings, dashboard } = data
+  const trainingProfile = { ...profile, positionId: dashboard?.topPositionId ?? Object.keys(meta.positions)[0] }
   const practice = (positionId: string, questionId: string) =>
     start({
       positionId,
@@ -268,6 +272,7 @@ export function App() {
     .join(' ')
   return (
     <div className={className}>
+      {settings.debug.enabled && <DebugOverlay page={title} session={live?session:null}/>}
       {drawer && <div className="mobile-backdrop" onClick={() => setDrawer(false)} />}
       {!live && (
         <aside id="navigation" className="sidebar" inert={mobile ? !drawer : collapsed}>
@@ -303,7 +308,7 @@ export function App() {
           </nav>
           <div className="sidebar-section">
             <div className="sidebar-section-label">
-              最近面试 · {meta.positions[profile.positionId]?.shortName}
+              最近面试
             </div>
             {dashboard?.recent.slice(0, 3).map((report) => (
               <button key={report.id} className="recent-link" onClick={() => openReport(report.id)}>
@@ -402,10 +407,14 @@ export function App() {
                 />
               )}
               {(page === 'simulation' || page === 'coaching') && (
-                <Setup key={page} {...{ meta, profile, busy }} mode={page} onStart={start} />
+                <Setup key={page} refresh={async()=>{
+                    const meta=await refreshMeta()
+                    setData(previous=>previous&&{...previous,meta})
+                    refreshDashboard()
+                  }} {...{ meta, busy }} profile={trainingProfile} mode={page} onStart={start} />
               )}
-              {page === 'practice' && <Practice {...{ meta, profile, busy }} active={practiceSub} onSelect={setPracticeSub} onStart={start} />}
-              {page === 'knowledge' && <KnowledgeCenter {...{ meta, profile }} onPractice={practice} />}
+              {page === 'practice' && <Practice {...{ meta, busy }} profile={trainingProfile} active={practiceSub} onSelect={setPracticeSub} onStart={start} />}
+              {page === 'knowledge' && <KnowledgeCenter meta={meta} profile={trainingProfile} onPractice={practice} />}
               {page === 'profile' && <Profile {...{ profile, meta }} onSave={refreshDashboard} />}
               {page === 'settings' && (
                 <Settings
@@ -414,7 +423,7 @@ export function App() {
                 />
               )}
               {(page === 'report' || page === 'growth' || page === 'records') && (
-                <Reports {...{ page, reportId, meta, profile }} onReport={openReport} onPractice={practice} />
+                <Reports {...{ page, reportId, meta, dashboard }} onReport={openReport} onPractice={practice} />
               )}
             </main>
           </>

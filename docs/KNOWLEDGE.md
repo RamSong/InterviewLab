@@ -10,10 +10,10 @@
 | `interviewers.json` | 面试官角色、风格与语音配置。可选的 `positionIds` 缺省或为空数组时适用于全部岗位。 |
 | `strategies.json` | 面试策略、候选人级别和企业类型。现有策略的选题和追问规则由面试服务执行。 |
 | `positions/java-backend.json` | Java 后端，12 条知识、12 道题。 |
-| `positions/web-frontend.json` | Web 前端，7 条知识、7 道题。 |
-| `positions/ai-algorithm.json` | AI / Python 算法，6 条知识、6 道题。 |
+| `positions/web-frontend.json` | Web 前端，9 条知识、9 道题。 |
+| `positions/ai-algorithm.json` | AI / Python 算法，9 条知识、9 道题。 |
 
-2.0.0 初始版本共 3 个岗位、25 条知识、25 道题。没有公共题库。修改现有岗位时只编辑对应的一个文件。
+内置 3 个岗位、30 条知识、30 道题。没有公共题库。修改现有岗位时只编辑对应的一个文件。
 
 ## 新增岗位
 
@@ -26,6 +26,7 @@
 
 - `position` 保存岗位名称、技术栈、能力项和项目模板。岗位 ID 必须与清单一致且唯一，能力权重合计 100。至少启用一个岗位，每个启用岗位需有可用面试官。限制角色时，`positionIds` 只能引用已登记的岗位。
 - `knowledge` 每条记录包含领域、标题、关键词、摘要、要点、来源、版本。教学案例应标明示例性质。
+- `phase` 为 `early`（前期基础）、`mid`（中期进阶）或 `late`（后期综合），缺省为 `mid`。`stage` 描述具体考察主题，`difficulty` 是 1–5 的难度。常规面试按前、中、后、后推进，优先选择项目与协作作为最后两题。自定义岗位通过面试设置的“其他”维护，按当前用户存入 SQLite。
 - `questions` 包含题干、阶段、难度、题型、评分项、误区、追问和三档回答。每题的 `rubric` 权重合计 100。`knowledgeIds` 至少关联一条本文件的知识，`competencyId` 必须属于本岗位。无需手写 `positionIds` 或 `competencyByPosition`，导入时自动补齐。
 - 知识和题目的 ID 在所有启用岗位中保持唯一。已上线的 ID 应保持稳定。旧版本公共题在薄弱题复习时按岗位映射到新题，原报告不改写。
 

@@ -6,7 +6,7 @@ class InterviewPcmProcessor extends AudioWorkletProcessor {
     this.ratio = sampleRate / 16000
     this.remaining = this.ratio
     this.sum = 0
-    this.packet = new DataView(new ArrayBuffer(3200 * 2))
+    this.packet = new DataView(new ArrayBuffer(960 * 2))
     this.offset = 0
     this.finished = false
     this.port.onmessage = () => {

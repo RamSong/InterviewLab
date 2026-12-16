@@ -1,6 +1,7 @@
 // Explicit opt-in. Use actual providers, an ephemeral DB and synthetic input only.
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
+import {RuntimeSettingsSchema} from '@interviewlab/shared'
 import {buildApp} from '../src/app'
 import {loadEnv} from '../src/config/env'
 import type {WebSocket} from 'ws'
@@ -18,7 +19,7 @@ async function stream(ws:WebSocket,pcm:Buffer){
   const timeout=setTimeout(()=>{ws.terminate();reject(new Error('stream timed out'))},30000)
   ws.on('message',async raw=>{
    const msg=JSON.parse(raw.toString());if(msg.type==='ready'){
-    for(let p=0;p<pcm.length && ws.readyState===1;p+=6400){ws.send(pcm.subarray(p,p+6400));await delay(200)}
+    for(let p=0;p<pcm.length && ws.readyState===1;p+=1920){ws.send(pcm.subarray(p,p+1920));await delay(60)}
     if(ws.readyState===1)ws.send(JSON.stringify({type:'end'}))
    }
    if(msg.type==='error')reject(new Error(msg.message))
@@ -29,7 +30,7 @@ async function stream(ws:WebSocket,pcm:Buffer){
 try{
  assert.equal((await call('/health')).status,'ok')
  const {appId}=await call('/settings/query-appid',{});assert.ok(/^\d+$/.test(appId));console.log('CAM lookup OK')
- const speech=await call('/speech/tts',{text:'你好，欢迎参加模拟面试。'})
+ const speech=await call('/speech/tts',{text:'你好，欢迎参加模拟面试。',settings:RuntimeSettingsSchema.parse({tts:{codec:'wav',sampleRate:16000,voiceType:101016}})})
  const wav=Buffer.from(speech.audioBase64,'base64');assert.ok(wav.length>10000);console.log('TTS WAV bytes',wav.length)
  const {text}=await call('/speech/asr',{audioBase64:speech.audioBase64,format:'wav'});assert.ok(text.includes('面试'));console.log('Sentence recognition OK')
  const start=wav.indexOf('data')+8;assert.ok(start>8)

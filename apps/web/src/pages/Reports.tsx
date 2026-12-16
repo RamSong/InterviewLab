@@ -2,8 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowUpRight, BookOpen, ChevronRight, Download, History, Printer, Search, Target, TrendingUp } from 'lucide-react'
 import {
   dimensionNames, type Citation, type Dimensions, type Meta, type Progress, type ReportDto,
-  type ReportSummary, type Turn, type UserProfile, type WeakTopic
+  type ReportSummary, type Turn, type Dashboard, type WeakTopic
 } from '@interviewlab/shared'
+import { Dropdown } from '../components/Dropdown'
 import { api } from '../lib/api'
 import { dimensionKeys, GrowthChart, RadarChart, ScoreRing } from '../lib/charts'
 import './reports.css'
@@ -12,7 +13,7 @@ type ReportsProps = {
   page: 'records' | 'growth' | 'report'
   reportId: string
   meta: Meta
-  profile: UserProfile
+  dashboard?: Dashboard | null
   onReport: (id: string) => void
   onPractice: (positionId: string, questionId: string) => void
 }
@@ -74,10 +75,8 @@ function Records({meta, onReport}: ReportsProps) {
       <label><Search className="icon" />
         <input type="search" aria-label="搜索面试记录" className="input-field" placeholder="搜索岗位、面试官或知识点" value={query} onChange={e => setQuery(e.target.value)} />
       </label>
-      <select aria-label="筛选岗位" className="select-field" value={positionId} onChange={e => setPositionId(e.target.value)}>
-        <option value="">全部岗位</option>
-        {Object.values(meta.positions).map(p => <option key={p.id} value={p.id}>{p.shortName}</option>)}
-      </select>
+      <Dropdown ariaLabel="筛选岗位" align="end" value={positionId} onChange={setPositionId}
+        options={[{ id: '', name: '全部岗位' }, ...Object.values(meta.positions).map(p => ({ id: p.id, name: p.shortName }))]} />
     </div>
     <Load<ReportSummary[]> path="/reports">{reports => {
       if (!reports.length) return <div className="card empty-state reports-empty">
@@ -103,26 +102,29 @@ function Records({meta, onReport}: ReportsProps) {
   </>
 }
 
-function Growth({meta, profile, onPractice, onReport}: ReportsProps) {
-  const [positionId, setPositionId] = useState(profile.positionId)
-  return <>
-    <header className="reports-header">
-      <div><h1 className="page-h1">我的能力成长</h1>
-        <div className="reports-caption">{meta.positions[positionId]?.name} · 按岗位独立追踪训练表现</div>
-      </div>
-      <div className="segmented" role="group" aria-label="选择岗位">
-        {Object.values(meta.positions).map(p => <button key={p.id} aria-pressed={positionId === p.id}
-          className={`seg-btn ${positionId === p.id ? 'selected' : ''}`} onClick={() => setPositionId(p.id)}>{p.shortName}</button>)}
-      </div>
-    </header>
-    <Load<Progress> key={positionId} path={`/progress?positionId=${encodeURIComponent(positionId)}`}>{progress => {
-      const {trend, count, competencies, weakTopics, dimensions} = progress
-      const latest = trend.at(-1)
-      if (!latest) return <div className="card empty-state reports-empty">
+function Growth({meta, dashboard, onPractice, onReport}: ReportsProps) {
+  const [selectedId, setSelectedId] = useState('')
+  const target = selectedId || dashboard?.topPositionId
+  const path = target ? `/progress?positionId=${encodeURIComponent(target)}` : '/progress'
+  return <Load<Progress> key={path} path={path}>{progress => {
+    const {trend, count, competencies, weakTopics, dimensions, positionCounts, positionId} = progress
+    const latest = trend.at(-1)
+    const delta = latest ? latest.overallScore - trend[0].overallScore : 0
+    const positions = Object.values(meta.positions).sort((a, b) => positionCounts[b.id] - positionCounts[a.id])
+    return <>
+      <header className="reports-header">
+        <div><h1 className="page-h1">我的能力成长</h1>
+          <div className="reports-caption">按岗位查看训练趋势和能力画像</div>
+        </div>
+        <Dropdown ariaLabel="选择岗位" className="growth-position-select" align="end"
+          value={positionId} onChange={setSelectedId}
+          options={positions.map(p => ({
+            id: p.id, name: p.name, meta: positionCounts[p.id] ? `${positionCounts[p.id]} 次` : undefined,
+          }))} />
+      </header>
+      {!latest ? <div className="card empty-state reports-empty">
         <TrendingUp /><strong>这个岗位还没有训练数据</strong>完成首次面试后，就能查看评分和能力画像。
-      </div>
-      const delta = latest.overallScore - trend[0].overallScore
-      return <div className="reports-sections">
+      </div> : <div className="reports-sections">
         <div className="stat-strip">
           <div><div className="stat-label">最新评分</div><div className="stat-value">{latest.overallScore}</div></div>
           <div><div className="stat-label">{count > trend.length ? '阶段变化' : '较首次变化'}</div>
@@ -153,9 +155,9 @@ function Growth({meta, profile, onPractice, onReport}: ReportsProps) {
         <section className="card"><h2>个人提升计划</h2>
           {weakTopics.length ? <PracticeList topics={weakTopics} onPractice={onPractice} /> : <p className="reports-caption">目前没有需要专项巩固的题目。</p>}
         </section>
-      </div>
-    }}</Load>
-  </>
+      </div>}
+    </>
+  }}</Load>
 }
 
 function PracticeList({topics, onPractice}: {topics: WeakTopic[]; onPractice: Practice}) {

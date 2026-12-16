@@ -29,3 +29,19 @@ HTTP 入口为 `/api/v1`。`GET /api/v1/openapi.json` 提供 OpenAPI 3.1 路由�
 ## 实时语音
 
 `/ws/v1/asr` 使用同源 Cookie 和已保存的配置。收到 `ready` 后按实时速率发送单声道 16 kHz、16 位小端 PCM，每 200 ms 一帧 6400 字节。单帧最多 64 KiB，会话最长 5 分钟。客户端发送 `{"type":"end"}` 后继续等待。`partial` 或 `final` 中的 `text` 是当前完整文本，直接替换旧值。`final` 后关闭，`error` 包含安全提示。等待超过 15 秒或客户端退出时释放上游连接。
+
+
+## 自定义岗位与问题模式
+
+接口使用当前会话，内置岗位只读。编辑器的数据结构见岗位知识维护指南。
+
+| 接口 | 用法 |
+| --- | --- |
+| `GET /api/v1/positions` | 返回内置和当前用户的岗位包，`builtin` 标明内置项。 |
+| `POST /api/v1/positions` | 提交含 `position`、`knowledge`、`questions` 的新岗位包。 |
+| `PUT /api/v1/positions/:id` | 整包更新，岗位 ID 保持不变。 |
+| `DELETE /api/v1/positions/:id` | 删除个人岗位与题库，保留历史报告。 |
+| `POST /api/v1/positions/generate` | 提交 `title` 和 `requirements`，生成后保存，返回 `bundle` 和 `elapsedMs`。 |
+| `POST /api/v1/decision/probe` | 用合成输入探测决策服务，返回 `ok`、`message`、`latencyMs` 和可选 `modelLatencyMs`。 |
+
+`POST /api/v1/interviews` 的 `questionMode` 默认 `bank`，由决策模型在阶段候选题中选题，服务不可用时随机抽取。`ai` 按用户背景和当前阶段生成，生成失败时使用题库。专项练习保留定向选题。设置中的 `debug.enabled` 控制调试信息，开启后面试返回可选 `debugMeta`。`decision` 支持个人地址、模型、密钥和超时，已保存的个人密钥按掩码返回。

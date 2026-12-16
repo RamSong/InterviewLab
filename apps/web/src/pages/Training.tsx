@@ -21,6 +21,7 @@ import type {
   UserProfile,
 } from '@interviewlab/shared'
 import { api } from '../lib/api'
+import { Dropdown } from '../components/Dropdown'
 import { Interaction, PositionSelect, ProjectField } from './Setup'
 
 type TrainingProps = { meta: Meta; profile: UserProfile }
@@ -305,17 +306,11 @@ function Library({ positionId, tab, onPractice }: LibraryProps) {
           onChange={(event) => setQuery(event.target.value)}
         />
         {ask && (
-          <select
-            className="select-field"
-            aria-label="题目类型"
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="">全部题型</option>
-            {[...new Set(catalog.questions.map((q) => q.type))].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
+          <Dropdown ariaLabel="按题型筛选" align="end" className="library-type-select" value={type} onChange={setType}
+            options={[
+              { id: '', name: '全部题型' },
+              ...[...new Set(catalog.questions.map(q => q.type))].map(id => ({ id, name: id })),
+            ]} />
         )}
       </div>
       <div className="flat-row-list">

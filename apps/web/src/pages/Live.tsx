@@ -36,7 +36,7 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请重试。'
 }
 
-function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boolean, setError: (text: string) => void) {
+function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boolean, setError: (text: string) => void, roleVoice?:number) {
   const [speaking, setSpeaking] = useState(false)
   const [mic, setMic] = useState<MicState>('idle')
   const recorder = useRef<Awaited<ReturnType<typeof record>> | null>(null)
@@ -56,13 +56,13 @@ function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boole
     setSpeaking(true)
     setError('')
     try {
-      await playSpeech(prompt, settings)
+      await playSpeech(prompt, roleVoice && settings.tts.voiceType === 501004 && !settings.tts.useIndependentCreds && !settings.tencent.useCustom ? {...settings,tts:{...settings.tts,voiceType:roleVoice}} : settings)
     } catch (error) {
       if (id === playbackId.current) setError(message(error))
     } finally {
       if (id === playbackId.current) setSpeaking(false)
     }
-  }, [prompt, settings, setError])
+  }, [prompt, settings, setError, roleVoice])
 
   useEffect(() => {
     if (autoSpeak && settings.tts.enabled && prompt) void speak()
@@ -216,7 +216,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<Action | null>(null)
   const [error, setError] = useState('')
-  const audio = useAudio(settings, current?.question ?? '', !pending && (immersive || settings.tts.autoPlay), setError)
+  const audio = useAudio(settings, current?.question ?? '', !pending && (immersive || settings.tts.autoPlay), setError, meta.interviewers[config.interviewerId]?.voiceType)
   const recording = audio.mic !== 'idle'
   const input = useRef<HTMLTextAreaElement>(null)
   const transcript = useRef<HTMLDivElement>(null)

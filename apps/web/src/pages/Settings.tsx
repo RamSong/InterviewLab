@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Dropdown, type DropdownOption } from '../components/Dropdown'
 import {
   AudioLines,
   Bot,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react'
 import { MASK, RuntimeSettingsSchema, type PublicSettingsView } from '@interviewlab/shared'
 import { api } from '../lib/api'
-import { audioDevice, playSpeech, record, stopSpeech, usesBrowserSpeech } from '../lib/audio'
+import { audioDevice, playSpeech, record, stopSpeech } from '../lib/audio'
 import './settings.css'
 
 type Props = { settings: PublicSettingsView; onChange: (settings: PublicSettingsView) => void }
@@ -76,6 +77,20 @@ function Switch({
   )
 }
 
+function PreferenceDropdown({ label, ...props }: {
+  label: string
+  value: string
+  options: DropdownOption[]
+  placeholder?: string
+  onChange: (value: string) => void
+}) {
+  const id = useId()
+  return <div className="pref-field">
+    <span id={id}>{label}</span>
+    <Dropdown ariaLabelledBy={id} {...props} />
+  </div>
+}
+
 function Choice<T extends string | number>({
   label,
   value,
@@ -88,15 +103,12 @@ function Choice<T extends string | number>({
   options: readonly (readonly [T, string])[]
 }) {
   return (
-    <Field label={label}>
-      <select value={value} onChange={(e) => change(options[e.target.selectedIndex][0])}>
-        {options.map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <PreferenceDropdown label={label} value={String(value)}
+      options={options.map(([id, name]) => ({ id: String(id), name }))}
+      onChange={id => {
+        const match = options.find(([key]) => String(key) === id)
+        if (match) change(match[0])
+      }} />
   )
 }
 
@@ -163,19 +175,13 @@ function DevicePicker({ kind }: { kind: 'audioinput' | 'audiooutput' }) {
   return (
     <>
       <div className="pref-line">
-        <Field label={name}>
-          <select value={selected} onChange={(e) => setSelected(audioDevice(kind, e.target.value))}>
-            <option value="">系统默认</option>
-            {selected && !devices.some((device) => device.deviceId === selected) && (
-              <option value={selected}>已选设备不可见</option>
-            )}
-            {devices.map((device, i) => (
-              <option key={device.deviceId} value={device.deviceId}>
-                {device.label || `${name} ${i + 1}`}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <PreferenceDropdown label={name} value={selected} onChange={id => setSelected(audioDevice(kind, id))}
+          options={[
+            { id: '', name: '系统默认' },
+            ...(selected && !devices.some(device => device.deviceId === selected)
+              ? [{ id: selected, name: '已选设备不可见' }] : []),
+            ...devices.map((device, i) => ({ id: device.deviceId, name: device.label || `${name} ${i + 1}` })),
+          ]} />
         <button className="btn" onClick={authorize} title="授权麦克风并刷新设备列表">
           <RefreshCw />
           检测设备
@@ -337,19 +343,8 @@ function ModelFields({
               </button>
             </div>
             {!!models.length && (
-              <Field label="可用模型">
-                <select
-                  value={models.includes(llm.model) ? llm.model : ''}
-                  onChange={(e) => update({ model: e.target.value })}
-                >
-                  <option value="" disabled>
-                    请选择模型
-                  </option>
-                  {models.map((model) => (
-                    <option key={model}>{model}</option>
-                  ))}
-                </select>
-              </Field>
+              <PreferenceDropdown label="可用模型" placeholder="请选择模型" value={llm.model}
+                onChange={model => update({ model })} options={models.map(model => ({ id: model, name: model }))} />
             )}
             <Choice
               label="接口类型"
@@ -531,30 +526,20 @@ function TtsFields({
           checked={tts.autoInterrupt}
           change={(autoInterrupt) => update({ autoInterrupt })}
         />
-        {usesBrowserSpeech(settings) && tts.enabled ? (
-          <p>未配置腾讯云凭据，将使用浏览器默认音色和扬声器。</p>
-        ) : (
-          <DevicePicker kind="audiooutput" />
-        )}
+        <DevicePicker kind="audiooutput" />
+        <small>使用腾讯云自然语音，未配置凭据时仅显示文字。</small>
       </section>
       <section className="card pref-group">
         <h2>腾讯云音色</h2>
-        <Field label="发音人">
-          <select
-            value={custom ? '' : tts.voiceType}
-            onChange={(e) => {
-              setCustom(!e.target.value)
-              if (e.target.value) update({ voiceType: +e.target.value })
-            }}
-          >
-            {voices.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name} · {id}
-              </option>
-            ))}
-            <option value="">自定义音色 ID</option>
-          </select>
-        </Field>
+        <PreferenceDropdown label="发音人" value={custom ? '' : String(tts.voiceType)}
+          onChange={id => {
+            setCustom(!id)
+            if (id) update({ voiceType: Number(id) })
+          }}
+          options={[
+            ...voices.map(([id, name]) => ({ id: String(id), name, meta: String(id) })),
+            { id: '', name: '自定义音色 ID' },
+          ]} />
         {custom && (
           <Field label="音色 ID">
             <input
@@ -644,7 +629,7 @@ export function Settings({ settings, onChange }: Props) {
     [],
   )
 
-  function update<K extends Tab | 'tencent'>(group: K, patch: Partial<PublicSettingsView[K]>) {
+  function update<K extends Tab | 'tencent' | 'decision'>(group: K, patch: Partial<PublicSettingsView[K]>) {
     if (group === 'llm' && ('baseUrl' in patch || 'apiKey' in patch || 'useCustom' in patch)) setModels([])
     setDraft((previous) => ({ ...previous, [group]: { ...previous[group], ...patch } }))
     setResult(undefined)
@@ -792,6 +777,14 @@ export function Settings({ settings, onChange }: Props) {
     <div className="page-container settings-page">
       <h1 className="page-h1">系统设置</h1>
       <p className="page-subtitle">配置面试模型、语音输入与面试官朗读。</p>
+      <fieldset className="pref-form" disabled={!!busy} style={{marginBottom:18}}>
+        <Switch label="调试模式" hint="立即保存开关，在各页面显示请求、模型与语音耗时。" checked={settings.debug.enabled} change={enabled=>{
+          setBusy('保存中')
+          api<PublicSettingsView>('/settings',{...settings,debug:{enabled}},'PUT').then(value=>{
+            onChange(value);setDraft(prev=>({...prev,debug:value.debug}))
+          }).catch(e=>setNotice({text:errorText(e),error:true})).finally(()=>setBusy(''))
+        }}/>
+      </fieldset>
       <div className="pref-tabs" role="group" aria-label="设置类别">
         {tabs.map(([key, label, Icon]) => (
           <button
@@ -820,6 +813,16 @@ export function Settings({ settings, onChange }: Props) {
               fetchModels={fetchModels}
             />
           )}
+          {tab==='llm'&&<section className="card pref-group">
+            <h2>题库决策模型</h2>
+            <Switch label="使用个人决策模型" checked={draft.decision.useCustom} change={useCustom=>update('decision',{useCustom})} hint={settings.hasEnvDecision?'已配置服务器默认决策模型':'未配置默认决策模型，将按阶段随机选题'}/>
+            {draft.decision.useCustom&&<>
+              <Field label="服务地址（填到 /compatible-mode/v1）"><input value={draft.decision.baseUrl} onChange={e=>update('decision',{baseUrl:e.target.value})}/></Field>
+              <Secret label="决策 API Key" value={draft.decision.apiKey} change={apiKey=>update('decision',{apiKey})}/>
+              <Field label="模型名称"><input value={draft.decision.model} onChange={e=>update('decision',{model:e.target.value})}/></Field>
+              <Field label="超时（毫秒）"><input type="number" min={500} max={15000} value={draft.decision.timeoutMs} onChange={e=>update('decision',{timeoutMs:Number(e.target.value)})}/></Field>
+            </>}
+          </section>}
           {tab === 'asr' && <AsrFields asr={draft.asr} update={(value) => update('asr', value)} />}
           {tab === 'tts' && <TtsFields settings={draft} update={(value) => update('tts', value)} />}
           {(tab === 'tts' || (tab === 'asr' && draft.asr.mode !== 'browser')) && (
@@ -870,8 +873,6 @@ export function Settings({ settings, onChange }: Props) {
                     ? draft.asr.mode === 'sentence'
                       ? '停止录音后上传识别，单次最长 60 秒。'
                       : '请允许浏览器使用麦克风。'
-                    : tab === 'tts' && usesBrowserSpeech(draft)
-                      ? '当前将使用浏览器朗读。'
                       : '使用当前填写的参数发起真实请求，可能产生服务费用。'}
           </p>
           {isAudio ? (

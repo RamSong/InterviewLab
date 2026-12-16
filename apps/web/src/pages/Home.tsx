@@ -24,7 +24,8 @@ export function Home({
   onPractice,
 }: HomeProps) {
   const weak = dashboard?.weakTopics[0]
-  const position = meta.positions[weak?.positionId ?? profile.positionId]
+  const level = meta.candidates.find(c => c.id === profile.candidateId)?.name
+  const bio = [profile.school, profile.major, level].filter(Boolean).join(' · ')
   const minutes = dashboard?.minutes ?? 0
   const stats = [
     ['面试次数', dashboard?.count],
@@ -37,8 +38,7 @@ export function Home({
         <div>
           <h1 className="page-h1">准备好下一场面试了吗，{profile.name}？</h1>
           <p className="home-caption">
-            {profile.major && `${profile.major} · `}
-            {position?.name} · 以下统计与最近面试仅包含该岗位
+            {bio || '选择面试模式开始训练，下方汇总全部岗位的练习记录。'}
           </p>
         </div>
       </div>
@@ -97,12 +97,12 @@ export function Home({
               <Target className="icon" />
               <span>
                 <strong>
-                  {position?.shortName} · {weak ? '薄弱项训练' : '岗位知识'}
+                  {weak ? `${meta.positions[weak.positionId]?.shortName} · 薄弱项训练` : '岗位知识与题库'}
                 </strong>
                 <span className="row-detail">
                   {weak
                     ? `${weak.title} · ${weak.score} 分`
-                    : '从岗位知识和面试题库选一道题，开始针对性练习。'}
+                    : '浏览各岗位的核心知识与面试题，开始针对性练习。'}
                 </span>
               </span>
             </span>

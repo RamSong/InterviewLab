@@ -12,7 +12,8 @@ export function loadEnv(root=process.cwd(),vars?:NodeJS.ProcessEnv){
  const db=e.DATABASE_PATH===':memory:'?':memory:':resolve(root,e.DATABASE_PATH||resolve(data,'interviewlab.db'))
  const port=Number(e.PORT||3000)
  if(!Number.isInteger(port)||port<1||port>65535)throw new Error('PORT 无效')
- const defaults=RuntimeSettingsSchema.parse({llm:{baseUrl:e.LLM_BASE_URL||e.INTERVIEWLAB_LLM_BASE_URL,model:e.LLM_MODEL||e.INTERVIEWLAB_LLM_MODEL,apiKey:e.LLM_API_KEY||e.INTERVIEWLAB_LLM_API_KEY,api:(e.LLM_API||e.INTERVIEWLAB_LLM_API)==='responses'?'responses':'chat'},tencent:{appId:e.TENCENT_APP_ID||e.TENCENTCLOUD_APP_ID,region:e.TENCENT_REGION||'ap-beijing',secretId:e.TENCENT_SECRET_ID||e.TENCENTCLOUD_SECRET_ID,secretKey:e.TENCENT_SECRET_KEY||e.TENCENTCLOUD_SECRET_KEY},asr:{enabled:e.ASR_ENABLED!=='false'},tts:{enabled:e.TTS_ENABLED!=='false',voiceType:Number(e.TTS_VOICE_TYPE||101001)}})
+ const host=e.DECISION_APIHOST||e.DECISON_APIHOST
+  const defaults=RuntimeSettingsSchema.parse({decision:{baseUrl:e.DECISION_OPENAIURL||(host?'https://'+host+'/compatible-mode/v1':''),apiKey:e.DECISION_KEY||e.DASHSCOPE_API_KEY},llm:{baseUrl:e.LLM_BASE_URL||e.INTERVIEWLAB_LLM_BASE_URL,model:e.LLM_MODEL||e.INTERVIEWLAB_LLM_MODEL,apiKey:e.LLM_API_KEY||e.INTERVIEWLAB_LLM_API_KEY,api:(e.LLM_API||e.INTERVIEWLAB_LLM_API)==='responses'?'responses':'chat'},tencent:{appId:e.TENCENT_APP_ID||e.TENCENTCLOUD_APP_ID,region:e.TENCENT_REGION||'ap-beijing',secretId:e.TENCENT_SECRET_ID||e.TENCENTCLOUD_SECRET_ID,secretKey:e.TENCENT_SECRET_KEY||e.TENCENTCLOUD_SECRET_KEY},asr:{enabled:e.ASR_ENABLED!=='false'},tts:{enabled:e.TTS_ENABLED!=='false',voiceType:Number(e.TTS_VOICE_TYPE||501004)}})
  let secret=e.SESSION_SECRET
  if(!secret){
   if(db===':memory:')secret=randomBytes(32).toString('hex')

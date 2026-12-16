@@ -238,6 +238,58 @@
         "用原型和 Mock 对齐异常状态及字段。",
         "核对跨端行为和上线后的用户反馈。"
       ]
+    },
+    {
+      "id": "kb-fe-box",
+      "title": "盒模型与 BFC",
+      "domain": "Web 前端",
+      "source": "MDN box-sizing 与 Block formatting context",
+      "version": "1",
+      "summary": "content-box 的宽度只包含内容。border-box 将内边距和边框计入指定宽度",
+      "keyPoints": [
+        "content-box 的宽度只包含内容",
+        "border-box 将内边距和边框计入指定宽度",
+        "flow-root 创建 BFC 并包含内部浮动",
+        "几何尺寸变化可能触发布局，批量读写可减少强制同步布局"
+      ],
+      "keywords": [
+        "content-box",
+        "内容",
+        "border-box",
+        "内边距",
+        "边框",
+        "flow-root",
+        "BFC",
+        "浮动",
+        "布局",
+        "批量",
+        "重排"
+      ]
+    },
+    {
+      "id": "kb-fe-narrow",
+      "title": "联合类型收窄与泛型约束",
+      "domain": "Web 前端",
+      "source": "TypeScript Handbook Narrowing and Generics",
+      "version": "1",
+      "summary": "用字面量字段构造可辨识联合。根据判别字段分支收窄类型",
+      "keyPoints": [
+        "用字面量字段构造可辨识联合",
+        "根据判别字段分支收窄类型",
+        "使用 K extends keyof T 约束键名",
+        "返回 T[K] 保留对应属性类型，断言无法替代运行时校验"
+      ],
+      "keywords": [
+        "字面量",
+        "联合",
+        "分支",
+        "收窄",
+        "extends",
+        "keyof",
+        "T[K]",
+        "断言",
+        "校验"
+      ]
     }
   ],
   "questions": [
@@ -316,7 +368,8 @@
       "misconceptions": [
         "认为每轮只运行一个微任务。",
         "认为完成一个任务就一定会绘制一帧。"
-      ]
+      ],
+      "phase": "early"
     },
     {
       "id": "q-fe-fiber-02",
@@ -395,7 +448,8 @@
       "misconceptions": [
         "将并发协调理解为默认在 Web Worker 中并行计算。",
         "认为提交 DOM 变更时可以随意中断。"
-      ]
+      ],
+      "phase": "mid"
     },
     {
       "id": "q-fe-perf-03",
@@ -477,7 +531,8 @@
       "misconceptions": [
         "未测量关键路径就认定白屏一定由网络引起。",
         "把隐藏屏幕外的节点等同于虚拟列表按需挂载。"
-      ]
+      ],
+      "phase": "late"
     },
     {
       "id": "q-fe-https-01",
@@ -545,7 +600,8 @@
       "misconceptions": [
         "只检查过期时间。",
         "将多路复用等同于多条 TCP 连接。"
-      ]
+      ],
+      "phase": "early"
     },
     {
       "id": "q-fe-tcp-02",
@@ -613,7 +669,8 @@
       "misconceptions": [
         "把缺少握手耗时当成缓存命中。",
         "仅凭瀑布图停顿就断定网络丢包。"
-      ]
+      ],
+      "phase": "mid"
     },
     {
       "id": "q-fe-proj-01",
@@ -682,7 +739,8 @@
       "misconceptions": [
         "用网络耗时推断渲染流畅度。",
         "虚拟化后忽略键盘焦点。"
-      ]
+      ],
+      "phase": "late"
     },
     {
       "id": "q-fe-hr-01",
@@ -750,7 +808,142 @@
       "misconceptions": [
         "忽略异常态的验收。",
         "只强调工期，缺少可交付方案。"
-      ]
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-fe-box-01",
+      "stage": "基础概念",
+      "phase": "early",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "盒模型与 BFC",
+      "question": "固定宽度组件加内边距后为何溢出？怎样让父元素包含浮动子元素？",
+      "knowledgeIds": [
+        "kb-fe-box"
+      ],
+      "competencyId": "browser",
+      "misconceptions": [
+        "border-box 包括外边距",
+        "浮动总会撑高普通父元素"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "content-box 的宽度只包含内容",
+          "keywords": [
+            "content-box",
+            "内容"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "border-box 将内边距和边框计入指定宽度",
+          "keywords": [
+            "border-box",
+            "内边距",
+            "边框"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "flow-root 创建 BFC 并包含内部浮动",
+          "keywords": [
+            "flow-root",
+            "BFC",
+            "浮动"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "几何尺寸变化可能触发布局，批量读写可减少强制同步布局",
+          "keywords": [
+            "布局",
+            "批量",
+            "重排"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "边框占多少宽度？",
+        "deep": "交错读取布局信息与改样式有什么代价？",
+        "wrong": "外边距包含在 border-box 吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "content-box 的宽度只包含内容。border-box 将内边距和边框计入指定宽度。flow-root 创建 BFC 并包含内部浮动。几何尺寸变化可能触发布局，批量读写可减少强制同步布局。",
+        "shallow": "content-box 的宽度只包含内容",
+        "wrong": "border-box 包括外边距"
+      }
+    },
+    {
+      "id": "q-fe-narrow-01",
+      "stage": "进阶原理",
+      "phase": "mid",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "联合类型收窄与泛型约束",
+      "question": "怎样安全访问联合类型成员特有的属性，并写出类型安全的取值函数？",
+      "knowledgeIds": [
+        "kb-fe-narrow"
+      ],
+      "competencyId": "js-ts",
+      "misconceptions": [
+        "断言自动检查接口响应",
+        "所有字符串都是合法键"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "用字面量字段构造可辨识联合",
+          "keywords": [
+            "字面量",
+            "联合"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "根据判别字段分支收窄类型",
+          "keywords": [
+            "分支",
+            "收窄"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "使用 K extends keyof T 约束键名",
+          "keywords": [
+            "extends",
+            "keyof"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "返回 T[K] 保留对应属性类型，断言无法替代运行时校验",
+          "keywords": [
+            "T[K]",
+            "断言",
+            "校验"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如何写类型守卫？",
+        "deep": "如何用 never 检查分支穷尽？",
+        "wrong": "断言会生成检查代码吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "用字面量字段构造可辨识联合。根据判别字段分支收窄类型。使用 K extends keyof T 约束键名。返回 T[K] 保留对应属性类型，断言无法替代运行时校验。",
+        "shallow": "用字面量字段构造可辨识联合",
+        "wrong": "断言自动检查接口响应"
+      }
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {debugging, metric} from './debug'
 import type { PublicSettingsView } from '@interviewlab/shared'
 import { api } from './api'
 import workletUrl from './pcm-worklet.js?url&no-inline'
@@ -27,32 +28,14 @@ export function stopSpeech(): void {
   playback = undefined
 }
 
-function speakInBrowser(text: string, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (!window.speechSynthesis) throw new Error('浏览器不支持语音朗读，请启用腾讯云语音合成。')
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'zh-CN'
-    utterance.onend = () => resolve()
-    utterance.onerror = () => reject(new Error('浏览器无法朗读，请检查系统语音包或切换到腾讯云。'))
-    signal.addEventListener(
-      'abort',
-      () => {
-        resolve()
-        window.speechSynthesis.cancel()
-      },
-      { once: true },
-    )
-    window.speechSynthesis.speak(utterance)
-  })
-}
-
-async function playSegments(text: string, settings: PublicSettingsView, signal: AbortSignal) {
-  const { segments, mimeType } = await api<{ segments: string[]; mimeType: string }>('/speech/tts', {
-    text,
-    settings,
-  })
-  if (signal.aborted) return
-  if (!segments.length) throw new Error('语音合成未返回音频。')
+async function playSegments(text:string,settings:PublicSettingsView,signal:AbortSignal){
+  const end=text.length>45?text.search(/[。！？!?]/u):-1
+  const parts=end>=0&&text.slice(end+1).trim()?[text.slice(0,end+1),text.slice(end+1)]:[text]
+  const start=debugging()?performance.now():0
+  const requests=parts.map((part,i)=>api<{segments:string[];mimeType:string;voiceType:number;sampleRate:number;elapsedMs:number}>('/speech/tts',{text:part,settings},'POST',signal).then(data=>{
+    if(i===0&&start&&!signal.aborted)metric('TTS 首包',Math.round(performance.now()-start)+' ms · 合成 '+data.elapsedMs+' ms · '+data.voiceType+' / '+data.sampleRate+' Hz · '+Math.floor(data.segments.reduce((n,s)=>n+s.length,0)*.75)+' B')
+    return {data}
+  },(error:unknown)=>({error})))
   const audio = new Audio()
   const output = audioDevice('audiooutput')
   if (output && audio.setSinkId) {
@@ -62,7 +45,13 @@ async function playSegments(text: string, settings: PublicSettingsView, signal: 
       throw new Error('无法使用所选扬声器，请在设置中重新选择输出设备。')
     }
   }
-  for (const segment of segments) {
+  for(const request of requests){
+    const result=await request
+    if(signal.aborted)return
+    if('error' in result)throw result.error
+    const {segments,mimeType}=result.data
+    if(!segments.length)throw new Error('腾讯云未返回语音')
+    for (const segment of segments) {
     if (signal.aborted) return
     const bytes = Uint8Array.from(atob(segment), (char) => char.charCodeAt(0))
     const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }))
@@ -86,8 +75,6 @@ async function playSegments(text: string, settings: PublicSettingsView, signal: 
   }
 }
 
-export function usesBrowserSpeech({ tts, tencent, hasEnvTencent }: PublicSettingsView): boolean {
-  return !tts.enabled || (!tts.useIndependentCreds && !tencent.useCustom && !hasEnvTencent)
 }
 
 export async function playSpeech(text: string, settings: PublicSettingsView): Promise<void> {
@@ -98,10 +85,11 @@ export async function playSpeech(text: string, settings: PublicSettingsView): Pr
   const { signal } = controller
   try {
     await Promise.race([
-      usesBrowserSpeech(settings) ? speakInBrowser(text, signal) : playSegments(text, settings, signal),
+      playSegments(text, settings, signal),
       new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true })),
     ])
   } finally {
+    controller.abort()
     if (playback === controller) playback = undefined
   }
 }
@@ -153,7 +141,7 @@ function browserRecord(lang: string, onText: TextHandler, onError: TextHandler, 
   }
 }
 
-// 16 kHz, mono, signed little-endian PCM. The worklet sends 200 ms packets.
+// 16 kHz, mono, signed little-endian PCM. The worklet sends 60 ms packets.
 const bytesPerSecond = 16000 * 2
 function waveBase64(chunks: ArrayBuffer[], size: number): string {
   const wave = new Uint8Array(44 + size)
@@ -222,6 +210,7 @@ export async function record(
   let node: AudioWorkletNode | undefined
   let ended = false
   let stopping = false
+  let frames=0,firstFrame=0,stopAt=0
   let timer: number | undefined
   const chunks: ArrayBuffer[] = []
   const maxSize = 60 * bytesPerSecond
@@ -252,6 +241,7 @@ export async function record(
   function stop() {
     if (ended || stopping) return
     stopping = true
+    if(debugging())stopAt=performance.now()
     node?.port.postMessage('flush')
     timer = window.setTimeout(() => finish('语音识别超时，请重试。'), 30000)
   }
@@ -273,27 +263,33 @@ export async function record(
   }
 
   try {
-    await context.resume()
-    await context.audioWorklet.addModule(workletUrl)
-    const deviceId = audioDevice('audioinput')
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-      },
+    const deviceId=audioDevice('audioinput')
+    const trace=debugging()
+    const start=trace?performance.now():0
+    let previous=0
+    const mic=navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,...(deviceId?{deviceId:{exact:deviceId}}:{})}}).then(media=>{
+      if(ended)media.getTracks().forEach(track=>track.stop())
+      else stream=media
     })
-    if (asr.mode === 'realtime_ws') {
-      const url = new URL('/ws/v1/asr', location.href)
-      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-      socket = new WebSocket(url)
+    async function connect(){
+      if(asr.mode!=='realtime_ws')return
+      const url=new URL('/ws/v1/asr',location.href)
+      url.protocol=location.protocol==='https:'?'wss:':'ws:'
+      socket=new WebSocket(url)
       await openSocket(socket)
-      socket.onclose = socket.onerror = () => finish('实时识别连接已断开。')
+      if(trace)metric('ASR 握手',Math.round(performance.now()-start)+' ms')
+      socket.onclose=socket.onerror=()=>finish('实时识别连接已断开。')
       socket.onmessage = (event) => {
         if (ended) return
         try {
           const { type, text, message } = JSON.parse(event.data)
+          if(trace&&text&&firstFrame){
+            const now=performance.now()
+            if(!previous)metric('ASR 首字',Math.round(now-firstFrame)+' ms')
+            else metric('转写间隔',Math.round(now-previous)+' ms')
+            previous=now
+            if(type==='final')metric('ASR 完成',Math.round(now-(stopAt||firstFrame))+' ms · '+frames+' 帧')
+          }
           if (type === 'error') return finish(message || '语音识别失败。')
           if ((type === 'partial' || type === 'final') && typeof text === 'string') onText(text)
           if (type === 'final') finish(text ? undefined : '没有识别到语音，请重试。')
@@ -302,6 +298,8 @@ export async function record(
         }
       }
     }
+    await Promise.all([mic,context.resume().then(()=>context.audioWorklet.addModule(workletUrl)),connect()])
+    if(!stream||ended)throw new Error('录音已中止')
     const source = context.createMediaStreamSource(stream)
     node = new AudioWorkletNode(context, 'interview-pcm', { channelCount: 1, channelCountMode: 'explicit' })
     node.onprocessorerror = () => finish('音频处理失败，请重新录音。')
@@ -314,6 +312,7 @@ export async function record(
           return finish('网络连接不稳定，请重试。')
         if (size < 300 * bytesPerSecond) {
           socket.send(data)
+          if(trace){if(!frames)firstFrame=performance.now();if(++frames%5===1)metric('PCM 推流',frames+' 帧 · 60 ms/帧')}
           size += data.byteLength
           if (size >= 300 * bytesPerSecond) stop()
         }

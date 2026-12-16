@@ -88,6 +88,11 @@ export function attachRealtimeAsrWebSocket(
   config: AsrConfig,
   connect = connectTencent,
 ): void {
+  function lowLatency(ws: WebSocket) {
+    const socket = (ws as WebSocket & { _socket?: import('node:net').Socket })._socket
+    socket?.setNoDelay?.(true)
+  }
+  lowLatency(client)
   let upstream: WebSocket | undefined
   let state: 'connecting' | 'ready' | 'ending' | 'closed' = 'connecting'
   let received = 0
@@ -180,6 +185,7 @@ export function attachRealtimeAsrWebSocket(
     .then((url) => {
       if (state === 'closed') return
       upstream = connect(url)
+      upstream.once('open', () => { if (upstream) lowLatency(upstream) })
       upstream.on('error', () => fail('无法连接腾讯云实时识别服务。'))
       upstream.once('close', () => fail('实时识别连接已中断。'))
       upstream.on('message', fromTencent)

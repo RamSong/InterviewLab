@@ -19,7 +19,11 @@ export class Settings {
   const previous=this.read()
   if(input===undefined)return previous
   const draft=RuntimeSettingsSchema.parse(input)
-  if(draft.llm.apiKey===MASK){
+  if(draft.decision.apiKey===MASK){
+    ensure(previous.decision.baseUrl===draft.decision.baseUrl,'更改决策地址后请重新填写密钥')
+    draft.decision.apiKey=previous.decision.apiKey
+   }
+   if(draft.llm.apiKey===MASK){
    ensure(previous.llm.baseUrl===draft.llm.baseUrl,'更改模型地址后，请重新填写个人 API Key')
    draft.llm.apiKey=previous.llm.apiKey
   }
@@ -28,7 +32,8 @@ export class Settings {
  }
  save(input:unknown){
   const s=this.merge(input)
-  if(s.llm.useCustom){ensure(s.llm.model,'请填写模型名称');checkBase(s.llm.baseUrl,this.env.llm.baseUrl)}
+  if(s.decision.useCustom){ensure(s.decision.apiKey&&s.decision.model,'请填写决策模型和个人密钥');checkBase(s.decision.baseUrl,this.env.decision.baseUrl)}
+   if(s.llm.useCustom){ensure(s.llm.model,'请填写模型名称');checkBase(s.llm.baseUrl,this.env.llm.baseUrl)}
   for(const k of groups)if(k==='tencent'?s.tencent.useCustom:s[k].useIndependentCreds)ensure(s[k].secretId && s[k].secretKey,'请填写完整的腾讯云 SecretId 和 SecretKey')
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',this.store.env.key,iv)
   cipher.setAAD(Buffer.from(this.owner))
@@ -41,8 +46,9 @@ export class Settings {
  public():PublicSettingsView{
   const s=this.read(),e=this.env
   if(s.llm.apiKey)s.llm.apiKey=MASK
+   if(s.decision.apiKey)s.decision.apiKey=MASK
   for(const k of groups)for(const key of ['secretId','secretKey'] as const)if(s[k][key])s[k][key]=MASK
-  return {...s,hasEnvLlm:!!(e.llm.baseUrl&&e.llm.model),hasEnvTencent:!!(e.tencent.secretId&&e.tencent.secretKey),usingCustomLlm:s.llm.useCustom,usingCustomTencent:s.tencent.useCustom,envModel:e.llm.model}
+  return {...s,hasEnvDecision:!!(e.decision.apiKey&&e.decision.baseUrl),hasEnvLlm:!!(e.llm.baseUrl&&e.llm.model),hasEnvTencent:!!(e.tencent.secretId&&e.tencent.secretKey),usingCustomLlm:s.llm.useCustom,usingCustomTencent:s.tencent.useCustom,envModel:e.llm.model}
  }
  effective(input?:unknown){
   const s=this.merge(input),e=this.env
@@ -52,6 +58,6 @@ export class Settings {
    const {appId,secretId,secretKey}=value.useIndependentCreds?value:tencent
    return {...value,region:tencent.region,appId,secretId,secretKey}
   }
-  return {llm:{...llm,trustedBase:e.llm.baseUrl},tencent,asr:speech(s.asr),tts:speech(s.tts)}
+  return {debug:s.debug,decision:{...(s.decision.useCustom?s.decision:e.decision),trustedBase:e.decision.baseUrl},llm:{...llm,trustedBase:e.llm.baseUrl},tencent,asr:speech(s.asr),tts:speech(s.tts)}
  }
 }

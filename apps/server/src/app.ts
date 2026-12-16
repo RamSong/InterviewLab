@@ -1,3 +1,4 @@
+import {positionRoutes} from './modules/positions.routes'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import websocket from '@fastify/websocket'
@@ -51,7 +52,7 @@ export async function buildApp(env=loadEnv(),complete?:Context['complete']){
   if(status>=500&&!(e instanceof AppError))console.error('请求处理失败',r.id,(e as Error).name)
   reply.code(status).send({success:false,error,requestId:r.id})
  })
- systemRoutes(app,store);knowledgeRoutes(app,store);userRoutes(app,store);speechRoutes(app,store);interviewRoutes(app,store,complete);reportRoutes(app,store)
+ positionRoutes(app,store,complete);systemRoutes(app,store);knowledgeRoutes(app,store);userRoutes(app,store);speechRoutes(app,store);interviewRoutes(app,store,complete);reportRoutes(app,store)
  const web=existsSync(join(env.web,'index.html'))
  if(web)await app.register(staticPlugin,{root:env.web,dotfiles:'deny'})
  app.setNotFoundHandler((r,reply)=>{

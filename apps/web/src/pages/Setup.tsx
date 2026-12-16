@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import { Dropdown, type DropdownOption } from '../components/Dropdown'
 import { ArrowRight, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import type { CreateInterviewInput, Meta, UserProfile } from '@interviewlab/shared'
 import { navigation } from '../components/Icons'
+import { PositionModal } from '../components/PositionModal'
 import { api } from '../lib/api'
 
 type Mode = CreateInterviewInput['mode']
-type Choice = { id: string; name: string }
+type Choice = DropdownOption
 type FieldProps = {
   label: string
   value: string
@@ -14,17 +16,12 @@ type FieldProps = {
 }
 
 function Select({ label, value, options, onSelect }: FieldProps) {
+  const labelId = useId()
   return (
-    <label className="field-group form-field">
-      <span className="field-label">{label}</span>
-      <select className="select-field" value={value} onChange={(event) => onSelect(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="field-group form-field">
+      <span className="field-label" id={labelId}>{label}</span>
+      <Dropdown ariaLabelledBy={labelId} value={value} options={options} onChange={onSelect} />
+    </div>
   )
 }
 
@@ -39,7 +36,8 @@ export function PositionSelect({
 }) {
   const options = Object.values(meta.positions).map(({ id, name, tag }) => ({
     id,
-    name: tag ? `${name}（${tag}）` : name,
+    name,
+    meta: tag || undefined,
   }))
   return <Select label="目标岗位" options={options} value={value} onSelect={onSelect} />
 }
@@ -92,6 +90,7 @@ export function Interaction({
 }
 
 type SetupProps = {
+  refresh:()=>Promise<void>
   meta: Meta
   profile: UserProfile
   mode: Mode
@@ -141,10 +140,25 @@ function CoachingPreview({ position }: { position: Meta['positions'][string] }) 
   )
 }
 
-export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
+export function Setup({ meta, profile, mode, onStart, busy, refresh }: SetupProps) {
+  const [modal,setModal]=useState(false)
+  const [questionMode,setQuestionMode]=useState<'ai'|'bank'>('bank')
+  const [probe,setProbe]=useState('')
+  const [checking,setChecking]=useState(false)
+  const core=Object.values(meta.positions).slice(0,3)
+  async function checkBank(){
+    setQuestionMode('bank')
+    if(checking)return
+    setChecking(true)
+    const fallback='决策模型不可用，将按前、中、后期随机抽题'
+    try{
+      const result=await api<{ok:boolean;latencyMs:number}>('/decision/probe',{})
+      setProbe(result.ok?`智能决策模型已就绪（${result.latencyMs} ms） · 按阶段动态选题`:fallback)
+    }catch{setProbe(fallback)}finally{setChecking(false)}
+  }
   const coaching = mode === 'coaching'
   const [advanced, setAdvanced] = useState(false)
-  const [positionId, setPosition] = useState(
+  const [chosen, setPosition] = useState(
     Object.hasOwn(meta.positions, profile.positionId) ? profile.positionId : Object.keys(meta.positions)[0] ?? profile.positionId,
   )
   const [interaction, setInteraction] = useState<'standard' | 'immersive'>('standard')
@@ -156,6 +170,8 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
   const strategy = meta.strategies.find((item) => item.id === strategyId)
   const company = meta.companies.find((item) => item.id === companyId)
   const candidate = meta.candidates.find((item) => item.id === candidateId)
+  const positionId=Object.hasOwn(meta.positions,chosen)?chosen:core[0].id
+  const other=!core.some(p=>p.id===positionId)
   const position = meta.positions[positionId]
   const interviewers = Object.values(meta.interviewers).filter(
     person => !person.positionIds?.length || person.positionIds.includes(positionId),
@@ -176,6 +192,7 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
   )
   function start() {
     onStart({
+      questionMode,
       positionId,
       mode,
       interaction,
@@ -202,7 +219,7 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
           <div className="field-group" role="group" aria-label={roleLabel}>
             <div className="field-label">{roleLabel}</div>
             <div className={coaching ? 'coaching-role-list' : 'grid-3 position-grid'}>
-              {Object.values(meta.positions).map((pos) => (
+              {core.map((pos) => (
                 <button
                   type="button"
                   key={pos.id}
@@ -237,9 +254,24 @@ export function Setup({ meta, profile, mode, onStart, busy }: SetupProps) {
                   )}
                 </button>
               ))}
+              <button type="button" aria-haspopup="dialog" aria-pressed={other} className={`select-card other-position ${other?'selected':''}`} onClick={()=>setModal(true)}>
+                <span className="select-card-head">其他{other?` · ${position.shortName}`:''}<span aria-hidden="true">＋</span></span>
+                <span className="row-detail">选择或创建自定义岗位</span>
+              </button>
             </div>
           </div>
+          {modal&&<PositionModal refresh={refresh} close={()=>setModal(false)} select={id=>{setPosition(id);setModal(false)}}/>}
           <Interaction value={interaction} onSelect={setInteraction} />
+          <div role="group" className="field-group" aria-label="问题模式">
+            <div className="field-label">问题模式</div>
+            <div className="question-options">
+              {(['ai','bank'] as const).map(id=><button type="button" key={id} className={`select-card ${questionMode===id?'selected':''}`} aria-pressed={questionMode===id} onClick={()=>id==='bank'?void checkBank():setQuestionMode('ai')}>
+                <span className="select-card-head">{id==='ai'?'AI 模式':'题库模式'}<span className="radio-dot"/></span>
+                <span className="row-detail">{id==='ai'?'个性定制实时生成':'接入题库智能决策'}</span>
+              </button>)}
+            </div>
+            {questionMode==='bank'&&<div role="status" className="row-detail">{checking?'正在检测智能决策模型…':probe||'按阶段选题，点击检测决策服务。不可用时随机抽题。'}</div>}
+          </div>
           {coaching && strategyControl}
           <button
             type="button"
@@ -365,7 +397,7 @@ export function Profile({
   return (
     <div className="page-container">
       <h1 className="page-h1">个人档案</h1>
-      <p className="page-subtitle">保存求职目标与项目经历，下次创建面试时自动使用。</p>
+      <p className="page-subtitle">保存个人背景、候选人级别与项目经历，创建面试时自动带入。</p>
       <form onSubmit={submit}>
         <fieldset className="card profile-fields" disabled={saving}>
           <div className="grid-2">
@@ -382,7 +414,6 @@ export function Profile({
               </label>
             ))}
           </div>
-          <PositionSelect value={draft.positionId} meta={meta} onSelect={update('positionId')} />
           <div className="grid-2">
             <Select
               label="候选人级别"

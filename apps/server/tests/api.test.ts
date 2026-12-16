@@ -3,6 +3,8 @@ import test from 'node:test'
 import {cpSync,writeFileSync,mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {createServer} from 'node:http'
+import {PositionBundleSchema,type PositionBundle} from '@interviewlab/shared'
 import {buildApp} from '../src/app'
 import {loadEnv} from '../src/config/env'
 import {Settings} from '../src/config/settings'
@@ -12,7 +14,7 @@ import {MASK,RuntimeSettingsSchema} from '@interviewlab/shared'
 const env=()=>loadEnv(process.cwd(),{DATABASE_PATH:':memory:',TENCENTCLOUD_SECRET_ID:'test-global',TENCENTCLOUD_SECRET_KEY:'test-secret',INTERVIEWLAB_LLM_API_KEY:'private-env-key'})
 function client(app:Awaited<ReturnType<typeof buildApp>>,initial=''){
  let cookie=initial
- const call=async (url:string,payload?:object,status=200,method:'GET'|'POST'|'PUT'=payload?'POST':'GET')=>{
+ const call=async (url:string,payload?:object,status=200,method:'GET'|'POST'|'PUT'|'DELETE'=payload?'POST':'GET')=>{
   const res=await app.inject({url:'/api/v1'+url,method,payload,headers:{cookie}})
   if(res.headers['set-cookie'])cookie=String(res.headers['set-cookie']).split(';')[0]
   assert.equal(res.statusCode,status,url+' '+res.statusCode+' '+(res.json().error?.message??''));assert.equal(res.json().success,status<300);assert.ok(res.json().requestId)
@@ -185,14 +187,130 @@ test('optional interviewer restrictions and disabled default position', async t 
   } finally { await app.close() }
 })
 
+test('dashboard combines positions while growth prefers count then most recent practice', async t => {
+  const app = await buildApp(env())
+  t.after(() => app.close())
+  const { call } = client(app)
+  const java = 'java-backend', web = 'web-frontend'
+  assert.equal((await call('/profile')).positionId, java)
+  assert.equal((await call('/progress')).positionId, java)
+  async function finish(positionId: string) {
+    const session = await call('/interviews', { ...config, positionId })
+    const path = '/interviews/' + session.id
+    await call(path + '/answer', { version: 0, answer: '不知道' })
+    await call(path + '/finish', { version: 1 })
+    return session.id
+  }
+  const first = await finish(java)
+  const second = await finish(web)
+  assert.equal((await call('/progress')).positionId, web)
+  const last = await finish(web)
+  const dashboard = await call('/dashboard')
+  assert.equal(dashboard.count, 3)
+  assert.deepEqual(dashboard.recent.map((r: {id: string}) => r.id), [last, second, first])
+  assert.equal(dashboard.topPositionId, web)
+  assert.equal(dashboard.positionCounts[web], 2)
+  assert.equal(dashboard.positionCounts[java], 1)
+  assert.equal(dashboard.positionCounts['ai-algorithm'], 0)
+  assert.deepEqual(new Set(dashboard.weakTopics.map((q: {positionId: string}) => q.positionId)), new Set([java, web]))
+  const growth = await call('/progress')
+  assert.equal(growth.positionId, web)
+  assert.equal(growth.count, 2)
+  assert.equal((await call('/progress?positionId=' + java)).count, 1)
+  assert.equal((await call('/progress?positionId=ai-algorithm')).count, 0)
+  assert.equal((await call('/profile')).positionId, java)
+  assert.equal((await client(app).call('/dashboard')).count, 0)
+  await finish('ai-algorithm')
+  assert.equal((await call('/progress')).positionId, web)
+})
+
 test('legacy project answers map to the current position for weak-topic practice', t => {
   const store = new Store(env())
   t.after(() => store.db.close())
   const turns = ['q-common-proj-01', 'q-fe-proj-01'].map((questionId, i) => ({
     questionId, title: '项目', analysis: { totalScore: 50 + 20 * i },
   }))
-  t.mock.method(store, 'reports', () => [{ turns, config: {}, dimensions: {}, durationSec: 60 }])
+  t.mock.method(store, 'reports', () => [{ turns, config: { positionId: 'web-frontend' }, dimensions: {}, durationSec: 60 }])
   const result = progress(store, 'test', 'web-frontend')
   assert.deepEqual(result.weakTopics, [{ questionId: 'q-fe-proj-01', positionId: 'web-frontend', title: '项目', score: 60 }])
   assert.equal(turns[0].questionId, 'q-common-proj-01')
+})
+
+function customBank():PositionBundle {
+ const b=PositionBundleSchema.parse(JSON.parse(readFileSync('knowledge/positions/web-frontend.json','utf8')))
+ b.position.id='test-job'
+ for(const k of b.knowledge)k.id='test-'+k.id
+ for(const q of b.questions){q.id='test-'+q.id;q.knowledgeIds=q.knowledgeIds.map(id=>'test-'+id)}
+ return b
+}
+test('private position CRUD, retrieval, protected builtins and ownership',async t=>{
+ const app=await buildApp(env());t.after(()=>app.close())
+ const {call}=client(app),other=client(app),b=customBank()
+ const list=await call('/positions');assert.equal(list.length,3);assert.ok(list.every((p:{builtin:boolean})=>p.builtin))
+ await call('/positions/java-backend',list[0],400,'PUT');await call('/positions/java-backend',undefined,400,'DELETE')
+ await call('/positions',b);await call('/positions',b,409)
+ b.position.name='测试岗位';await call('/positions/test-job',b,200,'PUT')
+ assert.equal((await call('/meta')).positions['test-job'].name,'测试岗位')
+ assert.equal((await other.call('/positions')).length,3)
+ await other.call('/positions/test-job',undefined,404,'DELETE')
+ const first=b.knowledge[0].id
+ assert.equal((await call('/retrieve',{positionId:'test-job',preferredIds:[first]}))[0].id,first)
+ assert.equal((await other.call('/retrieve',{positionId:'test-job',preferredIds:[first]})).length,0)
+ const session=await call('/interviews',{...config,positionId:'test-job'})
+ assert.ok(session.current.questionId.startsWith('test-'))
+ await other.call('/interviews',{...config,positionId:'test-job'},400)
+ await call('/positions/test-job',undefined,200,'DELETE');assert.equal((await call('/positions')).length,3)
+})
+test('AI bundle fixes weights, scopes references and is ready for training',async t=>{
+ const b=customBank();b.position.competencies[0].weight=55;b.questions[0].rubric[0].weight=47;b.questions[0].knowledgeIds=['missing']
+ const app=await buildApp(env(),async()=>b);t.after(()=>app.close());const {call}=client(app)
+ const {bundle}=await call('/positions/generate',{title:'测试开发',requirements:'自动化与接口测试'})
+ const result=PositionBundleSchema.parse(bundle)
+ for(const rows of [result.position.competencies,...result.questions.map(q=>q.rubric)])assert.equal(rows.reduce((n,r)=>n+r.weight,0),100)
+ assert.ok(result.knowledge.some(k=>k.id===result.questions[0].knowledgeIds[0]))
+ await call('/interviews',{...config,positionId:result.position.id})
+})
+const evaluation={dimensions:{correctness:72,depth:75,logic:70,communication:82,fit:73},rubricHits:['r1'],hasMisconception:false,feedback:'继续练习',decision:'next_topic',decisionReason:'已完成',dynamicFollowUpQuestion:''}
+test('decision selection and fallback use distinct staged questions without score leaks',async t=>{
+ let fail=false,chosen=''
+ const server=createServer(async(req,res)=>{
+  let body='';for await(const part of req)body+=part
+  const keys=Object.keys(JSON.parse(body).questions.pick.criteria);chosen=keys.at(-1)!
+  if(fail){res.destroy();return}
+  res.end(JSON.stringify({answers:{pick:{choice:chosen,confidence:0.92}},latency_ms:12}))
+ })
+ await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>{server.closeAllConnections();server.close()})
+ const addr=server.address();assert.ok(addr&&typeof addr==='object')
+ const e=env();Object.assign(e.defaults.decision,{baseUrl:`http://127.0.0.1:${addr.port}`,apiKey:'private-test-key'})
+ const app=await buildApp(e,async()=>evaluation);t.after(()=>app.close());const {call}=client(app)
+ const settings=await call('/settings');assert.ok(!JSON.stringify(settings).includes('private-test-key'));settings.debug.enabled=true;await call('/settings',settings,200,'PUT')
+ assert.equal((await call('/decision/probe',{})).ok,true)
+ let s=await call('/interviews',{...config,mode:'simulation'})
+ assert.equal(s.current.questionId,chosen);assert.equal(s.debugMeta.decision.confidence,0.92)
+ fail=true;const ids=new Set()
+ for(const phase of ['early','mid','late','late']){
+  assert.equal(s.debugMeta.decision.phase,phase);ids.add(s.current.questionId)
+  if(phase==='mid')assert.equal(s.debugMeta.decision.fallback,true)
+  assert.doesNotMatch(JSON.stringify(s),/totalScore|sampleAnswer|rubricHits/)
+  s=await call(`/interviews/${s.id}/answer`,{answer:'回答',version:s.version})
+ }
+ assert.equal(ids.size,4);assert.equal(s.status,'completed')
+})
+test('personalized questions are generated alongside evaluation and archived',async t=>{
+ const q=customBank().questions[0];let calls=0
+ const app=await buildApp(env(),async(_system,prompt)=>{
+  const input=JSON.parse(prompt);calls++
+  if(input.turns)return {highlights:['亮点'],improvements:['改进'],recommendation:'练习'}
+  const question={...q,question:`定制问题 ${calls}`,sampleAnswer:'参考回答'}
+  return input.answer?{...evaluation,nextQuestion:question}:question
+ });t.after(()=>app.close());const {call}=client(app)
+ let s=await call('/interviews',{...config,questionMode:'ai'})
+ for(let i=1;i<=4;i++){
+  assert.equal(s.current.question,`定制问题 ${i}`)
+  const path='/interviews/'+s.id
+  s=await call(path+'/answer',{version:s.version,answer:'回答'})
+  assert.equal(calls,i+1);assert.equal(s.current.question,`定制问题 ${i}`)
+  s=await call(path+'/confirm-round',{version:s.version})
+ }
+ assert.equal(calls,6);assert.equal((await call('/reports/'+s.id)).turnCount,4)
 })
