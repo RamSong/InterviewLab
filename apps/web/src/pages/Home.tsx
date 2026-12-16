@@ -1,17 +1,7 @@
 import { ArrowRight, ChevronRight, History, Target } from 'lucide-react'
-import type { Dashboard, InterviewSessionDto, Meta, UserProfile } from '@interviewlab/shared'
-import { navigation, type Destination } from '../components/Icons'
-
-type HomeProps = {
-  profile: UserProfile
-  meta: Meta
-  dashboard: Dashboard | null
-  session: InterviewSessionDto | null
-  navigate: (page: Destination) => void
-  onResume: () => void
-  onReport: (id: string) => void
-  onPractice: (positionId: string, questionId: string) => void
-}
+import { useHomeModel } from '../themes/headless'
+import type { ThemeHomeProps } from '../themes/types'
+import { navigation } from '../components/Icons'
 
 export function Home({
   profile,
@@ -22,24 +12,14 @@ export function Home({
   onResume,
   onReport,
   onPractice,
-}: HomeProps) {
-  const weak = dashboard?.weakTopics[0]
-  const level = meta.candidates.find(c => c.id === profile.candidateId)?.name
-  const bio = [profile.school, profile.major, level].filter(Boolean).join(' · ')
-  const minutes = dashboard?.minutes ?? 0
-  const stats = [
-    ['面试次数', dashboard?.count],
-    ['累计训练', minutes >= 60 ? `${(minutes / 60).toFixed(1)}h` : `${minutes} 分钟`],
-    ['最近评分', dashboard?.recent[0]?.overallScore ?? '—'],
-  ]
+}: ThemeHomeProps) {
+  const { weak, bio, stats } = useHomeModel({ meta, profile, dashboard })
   return (
     <div className="page-container">
       <div className="profile-strip">
         <div>
           <h1 className="page-h1">准备好下一场面试了吗，{profile.name}？</h1>
-          <p className="home-caption">
-            {bio || '选择面试模式开始训练，下方汇总全部岗位的练习记录。'}
-          </p>
+          <p className="home-caption">{bio || '选择面试模式开始训练，下方汇总全部岗位的练习记录。'}</p>
         </div>
       </div>
       {session && (

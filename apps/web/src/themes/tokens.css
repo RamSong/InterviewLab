@@ -1,0 +1,74 @@
+/* Shared defaults. Aliases resolve on the root after the active theme's overrides. */
+:root {
+  /* Surfaces */
+  --bg: #ffffff;
+  --bg-canvas: #f8f9fa;
+  --surface: #ffffff;
+  --surface-subtle: #f2f3f5;
+  --surface-hover: #eceef1;
+  --topbar-bg: var(--bg);
+  --backdrop-bg: rgba(9, 9, 11, 0.42);
+
+  /* Sidebar */
+  --sidebar-width: 228px;
+  --sidebar-bg: var(--bg-canvas);
+  --sidebar-border: var(--border);
+  --sidebar-divider: var(--border-subtle);
+  --sidebar-text: var(--text);
+  --sidebar-text-secondary: var(--text-secondary);
+  --sidebar-text-muted: var(--text-muted);
+  --sidebar-faint: var(--text-faint);
+  --sidebar-hover: var(--surface-hover);
+  --sidebar-active-bg: var(--surface-subtle);
+  --sidebar-active-text: var(--text);
+
+  /* Borders and elevation */
+  --border: #dfe2e6;
+  --border-subtle: #eceef1;
+  --border-strong: #c4c9d0;
+  --border-width: 1px;
+  --card-shadow: none;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
+  --shadow-popover: 0 10px 28px rgba(9, 9, 11, 0.09), 0 2px 6px rgba(9, 9, 11, 0.04);
+  --shadow-modal: 0 18px 60px rgba(9, 9, 11, 0.16);
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", "JetBrains Mono", Consolas, monospace;
+  --h1-size: 22px;
+  --h1-weight: 700;
+  --h1-tracking: -0.025em;
+
+  /* Geometry */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --btn-radius: var(--radius-sm);
+  --pill-radius: 5px;
+  --seg-radius: var(--radius-sm);
+  --seg-btn-radius: 6px;
+  --card-padding: 20px 22px;
+  --topbar-height: 50px;
+
+  /* Text, actions and charts */
+  --text: #09090b;
+  --text-secondary: #374151;
+  --text-muted: #5b6370;
+  --text-faint: #8b93a0;
+  --ink-primary: #09090b;
+  --ink-primary-hover: #27272a;
+  --ink-inverse: #ffffff;
+  --sem-green: #15803d;
+  --sem-amber: #b45309;
+  --sem-red: #b91c1c;
+  --sem-slate: #334155;
+  --danger-border: rgba(185, 28, 28, 0.35);
+  --danger-hover-bg: rgba(185, 28, 28, 0.06);
+  --chart-accent: var(--sem-slate);
+  --chart-line: var(--text);
+}
+
+:root[data-scheme="dark"] { color-scheme: dark; }
