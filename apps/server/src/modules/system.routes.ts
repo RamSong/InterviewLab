@@ -18,7 +18,12 @@ export function systemRoutes(app:FastifyInstance,store:Store){
  app.post('/api/v1/settings/llm-models',async r=>({models:await listModels(new Settings(store,r.owner).effective(probe.parse(r.body??{}).settings).llm)}))
  app.post('/api/v1/settings/test-llm',async r=>{
   const {settings,message}=probe.parse(r.body??{}),start=Date.now()
-  const reply=await chatCompletionText(new Settings(store,r.owner).effective(settings).llm,'你是面试练习助手。请简洁回应。',message)
+  const eff = new Settings(store,r.owner).effective(settings).llm
+  if (!eff.baseUrl || !eff.model) return {
+    local: true, elapsedMs: 0,
+    reply: '当前未配置大语言模型。面试使用岗位题库，未配置决策模型时按阶段随机抽题，通过本地知识库 RAG 匹配生成评分与建议。',
+  }
+  const reply=await chatCompletionText(eff,'你是面试练习助手。请简洁回应。',message)
   return {reply,elapsedMs:Date.now()-start}
  })
  app.post('/api/v1/settings/query-appid',async r=>{
