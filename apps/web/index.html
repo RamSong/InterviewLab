@@ -1,3 +1,34 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>InterviewLab · 面试工作台</title></head>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script>
+    (() => {
+      const schemes = {
+        'studio-light': 'light', 'obsidian-dark': 'dark', 'editorial-paper': 'light',
+        'xinchuang-gov': 'light', 'xinchuang-ent': 'light'
+      }
+      const key = 'interviewlab.theme'
+      let id = 'studio-light'
+      try {
+        const saved = localStorage.getItem(key)
+        if (Object.hasOwn(schemes, saved)) id = saved
+        else if (saved === 'dark') id = 'obsidian-dark'
+        if (saved !== null && saved !== id) localStorage.setItem(key, id)
+      } catch { /* Use the available theme even if storage is restricted. */ }
+      const root = document.documentElement
+      root.dataset.theme = id
+      root.dataset.scheme = schemes[id]
+    })()
+  </script>
+  <style>
+    html[data-theme="studio-light"] { background: #fff; color: #09090b }
+    html[data-theme="obsidian-dark"] { background: #090b10; color: #f1f5f9; color-scheme: dark }
+    html[data-theme="editorial-paper"] { background: #f6f1e7; color: #221d17 }
+    html[data-theme="xinchuang-gov"] { background: #f0f2f5; color: #1f2329 }
+    html[data-theme="xinchuang-ent"] { background: #edf1f7; color: #172b4d }
+  </style>
+  <title>InterviewLab · 面试工作台</title>
+</head>
 <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>

@@ -30,11 +30,11 @@ export function RadarChart({dimensions}: {dimensions: Dimensions}) {
     aria-label={dimensionKeys.map(key => `${dimensionNames[key]} ${dimensions[key]} 分`).join('，')}>
     {[25, 50, 75, 100].map(level => <polygon key={level} points={polygon(level)} stroke="var(--border)" fill="none" />)}
     {axes.map(({key, point}) => <line key={key} x1="180" y1="136" x2={point(100).x} y2={point(100).y} stroke="var(--border)" />)}
-    <polygon points={polygon()} fill="var(--sem-slate)" fillOpacity="0.14" stroke="var(--sem-slate)" strokeWidth="2" strokeLinejoin="round" />
+    <polygon points={polygon()} fill="var(--chart-accent)" fillOpacity="0.14" stroke="var(--chart-accent)" strokeWidth="2" strokeLinejoin="round" />
     {axes.map(({key, point}, i) => {
       const dot = point(dimensions[key]), label = point(118)
       return <g key={key} textAnchor={i === 0 ? 'middle' : label.x < 180 ? 'end' : 'start'}>
-        <circle cx={dot.x} cy={dot.y} r="4" fill="var(--sem-slate)" stroke="var(--surface)" strokeWidth="1.5" />
+        <circle cx={dot.x} cy={dot.y} r="4" fill="var(--chart-accent)" stroke="var(--surface)" strokeWidth="1.5" />
         <text x={label.x} y={label.y - 6} fontSize="13" fill="var(--text-secondary)">{dimensionNames[key]}</text>
         <text x={label.x} y={label.y + 12} fontSize="14" fontWeight="600" fill="var(--text)">{dimensions[key]}</text>
       </g>
@@ -68,7 +68,7 @@ export function GrowthChart({trend, count}: {trend: ReportSummary[]; count: numb
   return <div ref={container}>
     <svg width="100%" viewBox={`0 0 ${width} 210`} role="img" aria-label={`按训练时间排列的综合评分，${trend.map(item => item.overallScore).join('、')}`}>
       <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-        <stop stopColor="var(--sem-slate)" stopOpacity="0.18" /><stop offset="1" stopColor="var(--sem-slate)" stopOpacity="0" />
+        <stop stopColor="var(--chart-accent)" stopOpacity="0.18" /><stop offset="1" stopColor="var(--chart-accent)" stopOpacity="0" />
       </linearGradient></defs>
       {[0, 25, 50, 75, 100].map(score => <g key={score}>
         <line x1="36" x2={width - 32} y1={yAt(score)} y2={yAt(score)} stroke="var(--border-subtle)" />
@@ -76,11 +76,11 @@ export function GrowthChart({trend, count}: {trend: ReportSummary[]; count: numb
       </g>)}
       {last > 0 && <>
         <polygon points={`36,176 ${line} ${width - 32},176`} fill={`url(#${gradient})`} />
-        <polyline points={line} fill="none" stroke="var(--text)" strokeWidth="2" strokeLinejoin="round" />
+        <polyline points={line} fill="none" stroke="var(--chart-line)" strokeWidth="2" strokeLinejoin="round" />
       </>}
       {points.map(({report, x, y}, i) => <g key={report.id} textAnchor="middle">
         <title>{`${new Date(report.date).toLocaleString('zh-CN')} · ${report.overallScore} 分`}</title>
-        <circle cx={x} cy={y} r={labels.has(i) ? 4 : 2} fill="var(--text)" stroke="var(--surface)" strokeWidth="1.5" />
+        <circle cx={x} cy={y} r={labels.has(i) ? 4 : 2} fill="var(--chart-line)" stroke="var(--surface)" strokeWidth="1.5" />
         {labels.has(i) && <>
           <text x={x} y={y - 10} fontSize="12" fontWeight="600" fill="var(--text)">{report.overallScore}</text>
           <text x={x} y="200" fontSize="11" fill="var(--text-muted)">第 {count - last + i} 次</text>

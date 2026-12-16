@@ -11,6 +11,7 @@ InterviewLab 是一款 AI 模拟面试与能力提升系统，以真实面试流
 - [README.md](http://README.md)：项目介绍。
 - docs/[ARCHITECTURE.md](http://ARCHITECTURE.md)：系统架构与业务模块。
 - docs/[ENGINEERING.md](http://ENGINEERING.md)：技术栈与工程规范。
+- [多主题开发规范](docs/THEMING.md) 涵盖界面变量、主题注册、性能与语音回归检查。
 - docs/[API.md](http://API.md)：API 接口规范。
 - docs/[KNOWLEDGE.md](http://KNOWLEDGE.md)：知识资产规范。
 - docs/[CONTRIBUTING.md](http://CONTRIBUTING.md)：团队协作规范。

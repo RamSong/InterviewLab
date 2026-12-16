@@ -1,0 +1,10 @@
+:root[data-theme="studio-light"] {
+  --bg: #fff;
+  --bg-canvas: #f8f9fa;
+  --surface: #fff;
+  --text: #09090b;
+}
+
+.studio-home .mode-entry-grid { grid-template-columns: 1fr; gap: 10px; }
+.studio-home .mode-entry-card { padding-block: 15px; }
+.studio-home .mode-entry-sub { padding-left: 23px; }

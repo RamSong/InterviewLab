@@ -32,7 +32,7 @@ function Visual({bundle,onChange,existing}:{bundle:PositionBundle;onChange:(b:Po
    const v=e.target.value
    Object.assign(obj,{[key]:array?v.split('\n'):typeof value==='number'?Number(v):v})
   })}
-  return <label key={String(key)} className={multi?'pm-wide':''}>{label}{array?'（每行一项）':''}
+  return <label key={`${label}-${String(key)}`} className={multi?'pm-wide':''}>{label}{array?'（每行一项）':''}
    {array||multi?<textarea className="textarea-field" {...props}/>:<input className="input-field" type={typeof value==='number'?'number':'text'} {...props}/>}
   </label>
  }

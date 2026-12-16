@@ -22,6 +22,8 @@
 
 具体依赖版本通过 package.json 和 pnpm-lock.yaml 管理。
 
+前端样式和主题扩展遵循[多主题开发规范](THEMING.md)，主题状态独立于页面和语音会话。
+
 ## 2. 项目目录
 
 推荐采用 Monorepo 结构：

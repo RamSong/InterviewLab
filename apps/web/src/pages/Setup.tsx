@@ -1,12 +1,13 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Dropdown, type DropdownOption } from '../components/Dropdown'
 import { ArrowRight, ChevronDown, SlidersHorizontal } from 'lucide-react'
-import type { CreateInterviewInput, Meta, UserProfile } from '@interviewlab/shared'
+import type { Meta, UserProfile } from '@interviewlab/shared'
 import { navigation } from '../components/Icons'
 import { PositionModal } from '../components/PositionModal'
 import { api } from '../lib/api'
 
-type Mode = CreateInterviewInput['mode']
+import { useSetupController, type SetupController } from '../themes/headless'
+import type { ThemeSetupProps } from '../themes/types'
 type Choice = DropdownOption
 type FieldProps = {
   label: string
@@ -19,7 +20,9 @@ function Select({ label, value, options, onSelect }: FieldProps) {
   const labelId = useId()
   return (
     <div className="field-group form-field">
-      <span className="field-label" id={labelId}>{label}</span>
+      <span className="field-label" id={labelId}>
+        {label}
+      </span>
       <Dropdown ariaLabelledBy={labelId} value={value} options={options} onChange={onSelect} />
     </div>
   )
@@ -89,15 +92,6 @@ export function Interaction({
   )
 }
 
-type SetupProps = {
-  refresh:()=>Promise<void>
-  meta: Meta
-  profile: UserProfile
-  mode: Mode
-  onStart: (config: CreateInterviewInput) => void
-  busy: boolean
-}
-
 function CoachingPreview({ position }: { position: Meta['positions'][string] }) {
   return (
     <aside className="card coaching-preview-panel">
@@ -140,46 +134,114 @@ function CoachingPreview({ position }: { position: Meta['positions'][string] }) 
   )
 }
 
-export function Setup({ meta, profile, mode, onStart, busy, refresh }: SetupProps) {
-  const [modal,setModal]=useState(false)
-  const [questionMode,setQuestionMode]=useState<'ai'|'bank'>('bank')
-  const [probe,setProbe]=useState('')
-  const [checking,setChecking]=useState(false)
-  const core=Object.values(meta.positions).slice(0,3)
-  async function checkBank(){
-    setQuestionMode('bank')
-    if(checking)return
-    setChecking(true)
-    const fallback='决策模型不可用，将按前、中、后期随机抽题'
-    try{
-      const result=await api<{ok:boolean;latencyMs:number}>('/decision/probe',{})
-      setProbe(result.ok?`智能决策模型已就绪（${result.latencyMs} ms） · 按阶段动态选题`:fallback)
-    }catch{setProbe(fallback)}finally{setChecking(false)}
-  }
-  const coaching = mode === 'coaching'
-  const [advanced, setAdvanced] = useState(false)
-  const [chosen, setPosition] = useState(
-    Object.hasOwn(meta.positions, profile.positionId) ? profile.positionId : Object.keys(meta.positions)[0] ?? profile.positionId,
+export function PositionChoices({ controller }: { controller: SetupController }) {
+  const { roleLabel, coaching, core, positionId, setPosition, other, position, setModal, modal, refresh } =
+    controller
+  return (
+    <>
+      <div className="field-group" role="group" aria-label={roleLabel}>
+        <div className="field-label">{roleLabel}</div>
+        <div className={coaching ? 'coaching-role-list' : 'grid-3 position-grid'}>
+          {core.map((pos) => (
+            <button
+              type="button"
+              key={pos.id}
+              className={`select-card ${coaching ? 'coaching-role-item' : 'position-card'} ${positionId === pos.id ? 'selected' : ''}`}
+              aria-pressed={positionId === pos.id}
+              onClick={() => setPosition(pos.id)}
+            >
+              {coaching ? (
+                <>
+                  <span className="radio-dot" aria-hidden="true" />
+                  <span>
+                    <strong>{pos.name}</strong>
+                    <span className="row-detail">
+                      {pos.competencies
+                        .slice(0, 2)
+                        .map((item) => item.name)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  <span className="pill">{pos.tag}</span>
+                </>
+              ) : (
+                <>
+                  <span className="select-card-head">
+                    <span>{pos.shortName}</span>
+                    <span className="radio-dot" aria-hidden="true" />
+                  </span>
+                  <span className="position-card-name">{pos.name}</span>
+                  <span className="pill">{pos.tag}</span>
+                  <span className="row-detail">{pos.description}</span>
+                </>
+              )}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-pressed={other}
+            className={`select-card other-position ${other ? 'selected' : ''}`}
+            onClick={() => setModal(true)}
+          >
+            <span className="select-card-head">
+              其他{other ? ` · ${position.shortName}` : ''}
+              <span aria-hidden="true">＋</span>
+            </span>
+            <span className="row-detail">选择或创建自定义岗位</span>
+          </button>
+        </div>
+      </div>
+      {modal && (
+        <PositionModal
+          refresh={refresh}
+          close={() => setModal(false)}
+          select={(id) => {
+            setPosition(id)
+            setModal(false)
+          }}
+        />
+      )}
+    </>
   )
-  const [interaction, setInteraction] = useState<'standard' | 'immersive'>('standard')
-  const [candidateId, setCandidate] = useState(profile.candidateId)
-  const [companyId, setCompany] = useState(profile.companyId)
-  const [selectedInterviewer, setInterviewer] = useState(coaching ? 'coach' : 'tech-senior')
-  const [strategyId, setStrategy] = useState('adaptive')
-  const [projectSummary, setProject] = useState(profile.projectSummary)
-  const strategy = meta.strategies.find((item) => item.id === strategyId)
-  const company = meta.companies.find((item) => item.id === companyId)
-  const candidate = meta.candidates.find((item) => item.id === candidateId)
-  const positionId=Object.hasOwn(meta.positions,chosen)?chosen:core[0].id
-  const other=!core.some(p=>p.id===positionId)
-  const position = meta.positions[positionId]
-  const interviewers = Object.values(meta.interviewers).filter(
-    person => !person.positionIds?.length || person.positionIds.includes(positionId),
+}
+
+export function QuestionChoices({ controller }: { controller: SetupController }) {
+  const { questionMode, checkBank, setQuestionMode, checking, probe } = controller
+  return (
+    <>
+      <div role="group" className="field-group" aria-label="问题模式">
+        <div className="field-label">问题模式</div>
+        <div className="question-options">
+          {(['ai', 'bank'] as const).map((id) => (
+            <button
+              type="button"
+              key={id}
+              className={`select-card ${questionMode === id ? 'selected' : ''}`}
+              aria-pressed={questionMode === id}
+              onClick={() => (id === 'bank' ? void checkBank() : setQuestionMode('ai'))}
+            >
+              <span className="select-card-head">
+                {id === 'ai' ? 'AI 模式' : '题库模式'}
+                <span className="radio-dot" />
+              </span>
+              <span className="row-detail">{id === 'ai' ? '个性定制实时生成' : '接入题库智能决策'}</span>
+            </button>
+          ))}
+        </div>
+        {questionMode === 'bank' && (
+          <div role="status" className="row-detail">
+            {checking ? '正在检测智能决策模型…' : probe || '按阶段选题，点击检测决策服务。不可用时随机抽题。'}
+          </div>
+        )}
+      </div>
+    </>
   )
-  const interviewer = interviewers.find(person => person.id === selectedInterviewer) ?? interviewers[0]
-  const interviewerId = interviewer?.id ?? selectedInterviewer
-  const roleLabel = coaching ? '选择训练岗位' : '选择面试岗位'
-  const strategyControl = (
+}
+
+export function StrategyChoices({ controller }: { controller: SetupController }) {
+  const { coaching, meta, strategy, strategyId, setStrategy } = controller
+  return (
     <>
       <Segments
         label={coaching ? '实时追问节奏' : '面试策略'}
@@ -190,19 +252,84 @@ export function Setup({ meta, profile, mode, onStart, busy, refresh }: SetupProp
       <p className="option-hint">{strategy?.desc}</p>
     </>
   )
-  function start() {
-    onStart({
-      questionMode,
-      positionId,
-      mode,
-      interaction,
-      candidateId,
-      companyId,
-      interviewerId,
-      strategyId,
-      projectSummary,
-    })
-  }
+}
+
+export function AdvancedChoices({
+  controller,
+  includeStrategy = true,
+}: {
+  controller: SetupController
+  includeStrategy?: boolean
+}) {
+  const {
+    advanced,
+    setAdvanced,
+    candidateId,
+    setCandidate,
+    candidate,
+    companyId,
+    setCompany,
+    company,
+    interviewers,
+    interviewerId,
+    setInterviewer,
+    projectSummary,
+    setProject,
+    meta,
+    coaching,
+  } = controller
+  return (
+    <>
+      <button
+        type="button"
+        className="advanced-toggle"
+        aria-expanded={advanced}
+        aria-controls="setup-advanced"
+        onClick={() => setAdvanced((open) => !open)}
+      >
+        <SlidersHorizontal className="icon" />
+        <strong>高级选项</strong>
+        <ChevronDown className="icon" />
+      </button>
+      <div className="advanced-panel" id="setup-advanced" hidden={!advanced}>
+        <Segments label="候选人级别" options={meta.candidates} value={candidateId} onSelect={setCandidate} />
+        {candidate && <p className="option-hint">{candidate.desc}</p>}
+        <Segments label="目标企业类型" options={meta.companies} value={companyId} onSelect={setCompany} />
+        {company && (
+          <p className="option-hint">
+            {company.focus} · {company.pace}
+          </p>
+        )}
+        <div className="field-group">
+          <div className="field-label">面试官角色</div>
+          <div className="grid-2">
+            {interviewers.map((person) => (
+              <button
+                key={person.id}
+                className={`select-card ${interviewerId === person.id ? 'selected' : ''}`}
+                aria-pressed={interviewerId === person.id}
+                onClick={() => setInterviewer(person.id)}
+              >
+                <span className="select-card-head">
+                  {person.name}
+                  <span className="radio-dot" />
+                </span>
+                <span className="row-detail">{person.style}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {!coaching && includeStrategy && <StrategyChoices controller={controller} />}
+        <ProjectField value={projectSummary} onChange={setProject} />
+      </div>
+    </>
+  )
+}
+
+export function Setup(props: ThemeSetupProps) {
+  const { mode, busy } = props
+  const controller = useSetupController(props)
+  const { coaching, position, strategy, start } = controller
   return (
     <div className={coaching ? 'page-container wide' : 'page-container'}>
       <div className={coaching ? 'coaching-title-row' : undefined}>
@@ -216,110 +343,11 @@ export function Setup({ meta, profile, mode, onStart, busy, refresh }: SetupProp
       </p>
       <div className={coaching ? 'coaching-setup-grid' : undefined}>
         <div className="card setup-options">
-          <div className="field-group" role="group" aria-label={roleLabel}>
-            <div className="field-label">{roleLabel}</div>
-            <div className={coaching ? 'coaching-role-list' : 'grid-3 position-grid'}>
-              {core.map((pos) => (
-                <button
-                  type="button"
-                  key={pos.id}
-                  className={`select-card ${coaching ? 'coaching-role-item' : 'position-card'} ${positionId === pos.id ? 'selected' : ''}`}
-                  aria-pressed={positionId === pos.id}
-                  onClick={() => setPosition(pos.id)}
-                >
-                  {coaching ? (
-                    <>
-                      <span className="radio-dot" aria-hidden="true" />
-                      <span>
-                        <strong>{pos.name}</strong>
-                        <span className="row-detail">
-                          {pos.competencies
-                            .slice(0, 2)
-                            .map((item) => item.name)
-                            .join(' · ')}
-                        </span>
-                      </span>
-                      <span className="pill">{pos.tag}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="select-card-head">
-                        <span>{pos.shortName}</span>
-                        <span className="radio-dot" aria-hidden="true" />
-                      </span>
-                      <span className="position-card-name">{pos.name}</span>
-                      <span className="pill">{pos.tag}</span>
-                      <span className="row-detail">{pos.description}</span>
-                    </>
-                  )}
-                </button>
-              ))}
-              <button type="button" aria-haspopup="dialog" aria-pressed={other} className={`select-card other-position ${other?'selected':''}`} onClick={()=>setModal(true)}>
-                <span className="select-card-head">其他{other?` · ${position.shortName}`:''}<span aria-hidden="true">＋</span></span>
-                <span className="row-detail">选择或创建自定义岗位</span>
-              </button>
-            </div>
-          </div>
-          {modal&&<PositionModal refresh={refresh} close={()=>setModal(false)} select={id=>{setPosition(id);setModal(false)}}/>}
-          <Interaction value={interaction} onSelect={setInteraction} />
-          <div role="group" className="field-group" aria-label="问题模式">
-            <div className="field-label">问题模式</div>
-            <div className="question-options">
-              {(['ai','bank'] as const).map(id=><button type="button" key={id} className={`select-card ${questionMode===id?'selected':''}`} aria-pressed={questionMode===id} onClick={()=>id==='bank'?void checkBank():setQuestionMode('ai')}>
-                <span className="select-card-head">{id==='ai'?'AI 模式':'题库模式'}<span className="radio-dot"/></span>
-                <span className="row-detail">{id==='ai'?'个性定制实时生成':'接入题库智能决策'}</span>
-              </button>)}
-            </div>
-            {questionMode==='bank'&&<div role="status" className="row-detail">{checking?'正在检测智能决策模型…':probe||'按阶段选题，点击检测决策服务。不可用时随机抽题。'}</div>}
-          </div>
-          {coaching && strategyControl}
-          <button
-            type="button"
-            className="advanced-toggle"
-            aria-expanded={advanced}
-            aria-controls="setup-advanced"
-            onClick={() => setAdvanced((open) => !open)}
-          >
-            <SlidersHorizontal className="icon" />
-            <strong>高级选项</strong>
-            <ChevronDown className="icon" />
-          </button>
-          <div className="advanced-panel" id="setup-advanced" hidden={!advanced}>
-            <Segments
-              label="候选人级别"
-              options={meta.candidates}
-              value={candidateId}
-              onSelect={setCandidate}
-            />
-            {candidate && <p className="option-hint">{candidate.desc}</p>}
-            <Segments label="目标企业类型" options={meta.companies} value={companyId} onSelect={setCompany} />
-            {company && (
-              <p className="option-hint">
-                {company.focus} · {company.pace}
-              </p>
-            )}
-            <div className="field-group">
-              <div className="field-label">面试官角色</div>
-              <div className="grid-2">
-                {interviewers.map((person) => (
-                  <button
-                    key={person.id}
-                    className={`select-card ${interviewerId === person.id ? 'selected' : ''}`}
-                    aria-pressed={interviewerId === person.id}
-                    onClick={() => setInterviewer(person.id)}
-                  >
-                    <span className="select-card-head">
-                      {person.name}
-                      <span className="radio-dot" />
-                    </span>
-                    <span className="row-detail">{person.style}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            {!coaching && strategyControl}
-            <ProjectField value={projectSummary} onChange={setProject} />
-          </div>
+          <PositionChoices controller={controller} />
+          <Interaction value={controller.interaction} onSelect={controller.setInteraction} />
+          <QuestionChoices controller={controller} />
+          {coaching && <StrategyChoices controller={controller} />}
+          <AdvancedChoices controller={controller} />
           <div className="setup-footer">
             <div>
               <strong>{position?.name}</strong>

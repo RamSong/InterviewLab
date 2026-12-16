@@ -52,7 +52,7 @@
 }
 .pref-actions > div { flex: 1; }
 .is-mobile:not(.hide-tabbar) .pref-actions { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
-[data-theme=dark] .settings-page { color-scheme: dark; }
+:root[data-scheme="dark"] .settings-page { color-scheme: dark; }
 @container preferences (max-width: 720px) {
   .pref-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .pref-probe { position: static; }
