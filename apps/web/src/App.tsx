@@ -184,7 +184,8 @@ export function App({ theme }: { theme: ThemePackage }) {
     setBusy(true)
     setError('')
     try {
-      updateSession(await api<InterviewSessionDto>('/interviews', config))
+      const full = config.mode === 'simulation' && (!config.practice || config.practice === 'normal')
+      updateSession(await api<InterviewSessionDto>('/interviews', full ? { ...config, flow: 'full' } : config))
     } catch (err) {
       setError(message(err))
     } finally {
