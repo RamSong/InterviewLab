@@ -290,9 +290,744 @@
         "断言",
         "校验"
       ]
+    },
+    {
+      "id": "kb-fe-button",
+      "domain": "Web 前端 · 浏览器与网络",
+      "title": "表单按钮的默认行为",
+      "source": "MDN · button、HTMLFormElement submit event",
+      "version": "HTML Living Standard",
+      "keywords": [
+        "表单",
+        "按钮",
+        "取消",
+        "提交",
+        "button",
+        "submit",
+        "键盘"
+      ],
+      "summary": "普通表单内未指定类型的按钮通常会提交表单。应声明按钮意图，并让表单统一处理提交。",
+      "keyPoints": [
+        "取消按钮显式设置 type=\"button\"，再绑定关闭逻辑。",
+        "确认按钮保留 submit，表单监听 submit，可覆盖回车等提交路径。",
+        "需要接管原生提交时在提交事件中 preventDefault。停止冒泡不等于阻止默认行为。"
+      ]
+    },
+    {
+      "id": "kb-fe-array",
+      "domain": "Web 前端 · JavaScript",
+      "title": "数组筛选与映射",
+      "source": "MDN · Array.prototype.map、Array.prototype.filter",
+      "version": "ECMAScript 2015+",
+      "keywords": [
+        "商品数组",
+        "map",
+        "price",
+        "达标价格",
+        "filter",
+        "undefined",
+        "原数组"
+      ],
+      "summary": "对普通稠密数组，map 为每项保存一次回调结果。要改变保留项数量，可先筛选再映射。",
+      "keyPoints": [
+        "未进入 if 的分支没有显式返回，结果为 undefined，仍占一个元素位置。",
+        "filter 依据条件保留原元素，map 再取 price，两个操作都返回新数组。",
+        "返回新数组不代表深拷贝。回调内修改商品对象仍可能影响原数据。"
+      ]
+    },
+    {
+      "id": "kb-fe-closure",
+      "domain": "Web 前端 · JavaScript",
+      "title": "闭包与循环绑定",
+      "source": "MDN · Closures、let",
+      "version": "ECMAScript 2015+",
+      "keywords": [
+        "闭包",
+        "循环",
+        "删除按钮",
+        "var",
+        "onclick",
+        "回调",
+        "let"
+      ],
+      "summary": "闭包引用词法环境中的绑定。var 循环共享一个变量，let 循环为每一轮创建独立绑定。",
+      "keyPoints": [
+        "点击发生在循环结束后，三个回调都读到 3，已超出三个按钮对应的有效下标 0 至 2。",
+        "改用 let 或工厂函数传入当前值，初始顺序会打印 0、1、2。",
+        "位置随排序变化，绑定稳定的记录 ID 更可靠。需要确保视图与记录一起更新。"
+      ]
+    },
+    {
+      "id": "kb-fe-debounce",
+      "domain": "Web 前端 · JavaScript",
+      "title": "防抖与节流",
+      "source": "MDN Glossary · Debounce、Throttle；Window.clearTimeout",
+      "version": "Web Timers API",
+      "keywords": [
+        "防抖",
+        "节流",
+        "输入",
+        "搜索框",
+        "滚动",
+        "上报",
+        "定时器"
+      ],
+      "summary": "尾沿防抖等待最后一次事件后的安静期，节流限制持续事件中的调用频率。必须说清首尾触发规则。",
+      "keyPoints": [
+        "尾沿防抖每次清除旧定时器并重新安排，示例的理论触发时刻为 550 毫秒，实际可能更晚。",
+        "滚动采用相邻触发至少间隔 200 毫秒的节流，需要最后状态时可补尾调用。",
+        "组件卸载时清理待触发任务。防抖不会自动取消已经发出的请求。"
+      ]
+    },
+    {
+      "id": "kb-fe-key",
+      "domain": "Web 前端 · 框架",
+      "title": "React 列表 key 与组件状态",
+      "source": "React · Rendering Lists、Preserving and Resetting State",
+      "version": "React 18+",
+      "keywords": [
+        "React",
+        "列表",
+        "key",
+        "下标",
+        "草稿",
+        "插入任务",
+        "本地状态"
+      ],
+      "summary": "React 通过父节点中的位置、类型和 key 判断组件身份。下标描述位置而非业务实体，插入后旧状态可能被错误复用。",
+      "keyPoints": [
+        "原第二行 B 的 key 是 1，头插后 A 得到 1，复用了 B 的本地状态。",
+        "使用稳定且同级唯一的任务 ID。数据创建时生成，渲染时不要重新生成。",
+        "随机 key 造成反复卸载重建，会丢失输入与焦点。测试头插、删除和重排。"
+      ]
+    },
+    {
+      "id": "kb-fe-cache",
+      "domain": "Web 前端 · 浏览器与网络",
+      "title": "HTTP 缓存再验证",
+      "source": "RFC 9111 §4.3、§5.2；RFC 9110 §13.1.2",
+      "version": "HTTP · RFC 9110 / 9111",
+      "keywords": [
+        "ETag",
+        "304",
+        "If-None-Match",
+        "no-cache",
+        "商品图",
+        "再验证",
+        "no-store"
+      ],
+      "summary": "no-cache 允许缓存保存响应，但复用前必须成功验证。验证器匹配时服务端可以用 304 省去表示内容的传输。",
+      "keyPoints": [
+        "浏览器对已有副本发起条件 GET，把之前的 ETag 放进 If-None-Match。",
+        "未修改时 304 不携带图片正文，缓存更新适用元数据后复用已有内容。",
+        "内容变化应更新验证器。条件不匹配时正常返回 200 和新主体。no-store 才是要求缓存不存储该响应。"
+      ]
+    },
+    {
+      "id": "kb-fe-vue-ref",
+      "domain": "Web 前端 · 框架",
+      "title": "Vue 3 响应式解构",
+      "source": "Vue 3 · Reactivity Fundamentals、toRef、toRefs",
+      "version": "Vue 3 · reactive()",
+      "keywords": [
+        "Vue 3",
+        "响应式",
+        "解构",
+        "reactive",
+        "cart.count",
+        "toRefs",
+        "toRef"
+      ],
+      "summary": "从普通 reactive 代理解构数值属性会得到当时的原始值，之后读取这个局部变量不会再次访问代理属性。",
+      "keyPoints": [
+        "cart.count 经过代理读取并在渲染时收集依赖。独立的数字 count 不会随着源属性变化。",
+        "用 const { count } = toRefs(cart) 或 toRef(cart, 'count') 保持属性联系。脚本中用 .value，模板顶层 ref 自动解包。",
+        "ref(cart.count) 只是用当前数值初始化独立 ref。解构嵌套对象还要区分修改其内部属性和整体替换对象。"
+      ]
+    },
+    {
+      "id": "kb-fe-race",
+      "domain": "Web 前端 · 框架",
+      "title": "搜索请求竞态",
+      "source": "React · Synchronizing with Effects；MDN · AbortController",
+      "version": "React 18+",
+      "keywords": [
+        "搜索页",
+        "旧请求",
+        "竞态",
+        "先返回",
+        "防抖",
+        "加载状态",
+        "AbortController"
+      ],
+      "summary": "防抖控制发起频率，不保证完成顺序。当前查询拥有结果、错误和加载状态的写入权，过期任务即使结束也不应提交状态。",
+      "keyPoints": [
+        "为查询分配递增序号或在 Effect 清理时让旧任务失效，提交时核对当前身份。",
+        "AbortController 可减少浪费，但仍需处理取消异常及已经开始的数据转换。",
+        "成功、失败、finally 都要检查查询是否有效。用可控 Promise 反转响应顺序，并模拟旧请求失败与组件卸载。"
+      ]
+    },
+    {
+      "id": "kb-fe-layout",
+      "domain": "Web 前端 · 性能优化",
+      "title": "强制同步布局",
+      "source": "web.dev · Avoid large, complex layouts and layout thrashing；MDN · requestAnimationFrame",
+      "version": "CSSOM View",
+      "keywords": [
+        "卡片",
+        "offsetHeight",
+        "width",
+        "Layout",
+        "读写顺序",
+        "同步布局",
+        "Performance"
+      ],
+      "summary": "样式写入可能使布局失效。随后同步读取几何信息可能迫使浏览器立即更新布局，交替执行会反复产生开销。",
+      "keyPoints": [
+        "在相同数据和设备条件下录制交互，沿调用栈定位布局事件与几何读取的关系。",
+        "所有卡片先统一写宽度，再集中读取新高度，最后批量写标记。标记若影响尺寸，需重新界定测量基准。",
+        "requestAnimationFrame 只调度执行时间，回调内交替读写仍会强制布局。比较布局次数、总耗时与标记正确性。"
+      ]
+    },
+    {
+      "id": "kb-fe-dialog",
+      "domain": "Web 前端 · 组件设计",
+      "title": "模态弹窗焦点管理",
+      "source": "WAI-ARIA APG · Dialog (Modal) Pattern；MDN · HTMLDialogElement.showModal",
+      "version": "WAI-ARIA 1.2",
+      "keywords": [
+        "弹窗",
+        "焦点管理",
+        "键盘",
+        "Tab",
+        "删除",
+        "模态",
+        "Escape"
+      ],
+      "summary": "模态交互需要可识别的名称、可预测的焦点入口、受限的导航范围和关闭后的合理落点。",
+      "keyPoints": [
+        "优先用原生 dialog.showModal()，通过可见标题提供可访问名称，破坏性操作可优先聚焦取消。",
+        "自定义实现要使背景不可交互并限制 Tab 和 Shift+Tab，aria-modal 只表达语义。支持 Escape 和可见关闭控件。",
+        "取消时还焦触发按钮。删除后按钮不存在，可聚焦下一行或列表标题。覆盖空列表、键盘逆向遍历和读屏测试。"
+      ]
+    },
+    {
+      "id": "kb-fe-rollout",
+      "domain": "Web 前端 · 性能优化",
+      "title": "前端发布与回滚",
+      "source": "Vite · Load Error Handling；MDN · HTTP caching",
+      "version": "Vite · ESM 动态导入",
+      "keywords": [
+        "旧标签页",
+        "白屏",
+        "分块",
+        "404",
+        "CDN",
+        "草稿",
+        "回滚",
+        "路由"
+      ],
+      "summary": "旧页面持有旧资源图，懒加载时仍会请求旧分块。入口缓存、静态资源生命周期与发布顺序需要协同设计。",
+      "keyPoints": [
+        "通过页面版本、失败 URL、CDN 命中信息和源站状态验证混版，保留旧标签页跨发布重现。",
+        "先上传并验证新哈希资源，再切换入口，入口及时再验证，带内容哈希的资源可长期缓存。按会话寿命和回滚窗口保留旧资源。",
+        "捕获加载失败，区分离线和版本失效。保护草稿再提示更新，限制重试，避免循环刷新。回滚时检查整套依赖仍在并监控旧版本错误率。"
+      ]
     }
   ],
   "questions": [
+    {
+      "id": "q-fe-button",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 1,
+      "title": "表单按钮的默认行为：点取消为什么提交了订单？",
+      "question": "订单表单里写了 <button>取消</button> 和 <button type=\"submit\">确认</button>。点取消也触发了提交，为什么？怎样让鼠标和键盘用户都能正常操作？",
+      "knowledgeIds": [
+        "kb-fe-button"
+      ],
+      "competencyId": "browser",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "识别默认提交",
+          "weight": 25,
+          "keywords": [
+            "默认提交",
+            "默认是submit",
+            "默认类型",
+            "默认会提交"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "明确取消按钮类型",
+          "weight": 30,
+          "keywords": [
+            "type=\"button\"",
+            "type='button'",
+            "普通按钮"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "保留表单提交路径",
+          "weight": 25,
+          "keywords": [
+            "表单",
+            "submit事件",
+            "回车"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验证取消和确认",
+          "weight": 20,
+          "keywords": [
+            "键盘",
+            "鼠标",
+            "网络请求",
+            "不会提交"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "只给取消按钮绑定关闭弹窗的事件够吗？",
+        "deep": "如果有保存草稿和正式提交两个提交按钮，怎样知道谁触发了提交？",
+        "wrong": "阻止事件冒泡之后，按钮自身的默认动作一定消失吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "首先，取消按钮在表单里会默认提交。把它改为 type=\"button\" 普通按钮并绑定关闭动作，确认按钮保留提交类型。其次在表单监听 submit 事件，这样回车也能走校验。最后用鼠标和键盘分别操作，确认取消没有网络请求，确认只发一次。",
+        "shallow": "它默认提交，取消应该用普通按钮。",
+        "wrong": "只要阻止冒泡，表单就绝不可能提交。"
+      },
+      "misconceptions": [
+        "没有写类型的按钮永远不会提交。",
+        "必须改用 div 才能取消。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-fe-array",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 1,
+      "title": "数组筛选与映射：为什么商品列表里多出 undefined？",
+      "question": "商品数组有三项，价格依次为 9、20、30。执行 items.map(x => { if (x.price >= 20) return x.price }) 得到什么？怎样只返回达标价格并保持原数组不变？",
+      "knowledgeIds": [
+        "kb-fe-array"
+      ],
+      "competencyId": "js-ts",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说清三个返回值",
+          "weight": 25,
+          "keywords": [
+            "undefined",
+            "20,30",
+            "20、30"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释缺失返回值",
+          "weight": 30,
+          "keywords": [
+            "没有返回",
+            "隐式返回",
+            "没有显式",
+            "长度不变"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "筛选再取价格",
+          "weight": 25,
+          "keywords": [
+            "filter",
+            "筛选",
+            "提取价格"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "明确修改边界",
+          "weight": 20,
+          "keywords": [
+            "新数组",
+            "原对象",
+            "不修改",
+            "引用"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "第一件商品没有进入 if，结果数组里还有它的位置吗？",
+        "deep": "如果零元商品也达标，为什么用 filter(Boolean) 清理结果可能出错？",
+        "wrong": "map 的回调不写 return，数组长度就会减少吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "结果是 [undefined,20,30]。因为第一项没有显式返回，隐式返回 undefined，map 后长度不变。先用 items.filter(x => x.price >= 20) 筛选，再用 .map(x => x.price) 提取价格，得到新数组。这里只读价格，不修改原对象。",
+        "shallow": "第一项会是 undefined，我会先用 filter。",
+        "wrong": "结果只有 20 和 30，因为 map 自动跳过没返回的项。"
+      },
+      "misconceptions": [
+        "map 会自动过滤假值。",
+        "新数组里的对象一定是深拷贝。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-fe-hr-01",
+      "stage": "综合行为与协作",
+      "type": "行为面试题",
+      "difficulty": 2,
+      "title": "跨端联调与组件交付分歧",
+      "question": "当产品交互、组件复用和接口排期冲突时，你如何协调各方？",
+      "knowledgeIds": [
+        "kb-fe-star"
+      ],
+      "competencyId": "ui-arch",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "明确交付压力",
+          "weight": 20,
+          "keywords": [
+            "联调",
+            "排期",
+            "交互"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "理解各方诉求",
+          "weight": 30,
+          "keywords": [
+            "后端",
+            "产品",
+            "组件"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "推进验证",
+          "weight": 30,
+          "keywords": [
+            "原型",
+            "Mock",
+            "契约"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验收并复盘",
+          "weight": 20,
+          "keywords": [
+            "验收",
+            "埋点",
+            "复盘"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "哪项交互最难按期交付？",
+        "deep": "如果接口临时变更，如何防止多端同时出错？",
+        "wrong": "谁负责验证空数据和失败状态？"
+      },
+      "sampleAnswers": {
+        "excellent": "筛选组件联调前，产品要求增加多级交互，后端排期不足。我负责做原型，展示弱网下的等待成本。大家约定先交付高频筛选，按字段契约用 Mock 并行开发。双端验收通过后，我们用埋点复盘，按使用率安排下一期。",
+        "shallow": "沟通后大家同意延期。",
+        "wrong": "先按我想的字段写，后端必须配合。"
+      },
+      "misconceptions": [
+        "忽略异常态的验收。",
+        "只强调工期，缺少可交付方案。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-fe-box-01",
+      "stage": "基础概念",
+      "phase": "early",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "盒模型与 BFC",
+      "question": "固定宽度组件加内边距后为何溢出？怎样让父元素包含浮动子元素？",
+      "knowledgeIds": [
+        "kb-fe-box"
+      ],
+      "competencyId": "browser",
+      "misconceptions": [
+        "border-box 包括外边距",
+        "浮动总会撑高普通父元素"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "content-box 的宽度只包含内容",
+          "keywords": [
+            "content-box",
+            "内容"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "border-box 将内边距和边框计入指定宽度",
+          "keywords": [
+            "border-box",
+            "内边距",
+            "边框"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "flow-root 创建 BFC 并包含内部浮动",
+          "keywords": [
+            "flow-root",
+            "BFC",
+            "浮动"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "几何尺寸变化可能触发布局，批量读写可减少强制同步布局",
+          "keywords": [
+            "布局",
+            "批量",
+            "重排"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "边框占多少宽度？",
+        "deep": "交错读取布局信息与改样式有什么代价？",
+        "wrong": "外边距包含在 border-box 吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "content-box 的宽度只包含内容。border-box 将内边距和边框计入指定宽度。flow-root 创建 BFC 并包含内部浮动。几何尺寸变化可能触发布局，批量读写可减少强制同步布局。",
+        "shallow": "content-box 的宽度只包含内容",
+        "wrong": "border-box 包括外边距"
+      }
+    },
+    {
+      "id": "q-fe-closure",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "闭包与循环绑定：三个删除按钮为何都读到同一个下标？",
+      "question": "三行列表给删除按钮绑定回调。循环结束后依次点击，打印什么？请改掉问题，并说明列表排序后如何仍能删除正确记录。\nfor (var i=0;i<3;i++) buttons[i].onclick=()=>console.log(i)",
+      "knowledgeIds": [
+        "kb-fe-closure"
+      ],
+      "competencyId": "js-ts",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "预测三个输出",
+          "weight": 25,
+          "keywords": [
+            "都是3",
+            "三个3",
+            "3、3、3",
+            "越界"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释闭包绑定",
+          "weight": 30,
+          "keywords": [
+            "共享",
+            "同一个变量",
+            "绑定",
+            "闭包"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "按轮隔离变量",
+          "weight": 25,
+          "keywords": [
+            "let",
+            "每轮",
+            "工厂函数"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "处理排序变化",
+          "weight": 20,
+          "keywords": [
+            "记录ID",
+            "稳定ID",
+            "下标",
+            "排序"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "循环结束时 i 的值是多少？",
+        "deep": "如果闭包捕获的是同一个可变对象，用 let 声明对象引用一定能隔离内部字段吗？",
+        "wrong": "你认为绑定时就调用了 console.log 吗？点击和循环哪个先结束？"
+      },
+      "sampleAnswers": {
+        "excellent": "打印三个3，已经越界。因为三个闭包共享同一个变量，直到点击才读取。改用 let，让每轮保留独立绑定，就输出 0、1、2。最后要考虑排序会改变下标，我会把记录 ID 传给删除函数。",
+        "shallow": "都是3，因为共享变量，改成 let。",
+        "wrong": "一定打印 0、1、2，箭头函数会自动复制变量的值。"
+      },
+      "misconceptions": [
+        "var 在每轮都会新建绑定。",
+        "只有异步函数才能形成闭包。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-fe-debounce",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 2,
+      "title": "防抖与节流：输入搜索和滚动上报怎么选？",
+      "question": "搜索框要求停输入 300 毫秒后再请求一次，页面滚动期间每 200 毫秒最多上报一次。防抖和节流怎么选？如果在第 0、100、250 毫秒各输入一次，最早什么时候搜索？",
+      "knowledgeIds": [
+        "kb-fe-debounce"
+      ],
+      "competencyId": "js-ts",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "搜索使用尾沿防抖",
+          "weight": 25,
+          "keywords": [
+            "防抖",
+            "尾沿",
+            "停止输入"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "给出计时推导",
+          "weight": 30,
+          "keywords": [
+            "550",
+            "最后一次",
+            "重新计时",
+            "清除"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "匹配持续滚动",
+          "weight": 25,
+          "keywords": [
+            "节流",
+            "间隔",
+            "限频"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "处理延迟和清理",
+          "weight": 20,
+          "keywords": [
+            "卸载",
+            "清理",
+            "更晚",
+            "取消定时器"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "连续输入十秒都没有停顿时，搜索会发几次？",
+        "deep": "如果要求持续输入时每两秒也给一次提示，如何限制最长等待？",
+        "wrong": "第 100 毫秒再次输入时，第一次启动的计时器还在吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "搜索用尾沿防抖，每次清除旧定时器重新计时，所以最后一次输入后最早 250 加 300 等于 550 毫秒，主线程忙会更晚。滚动用节流，触发间隔至少 200 毫秒。最后在卸载时清理定时器。",
+        "shallow": "搜索用尾沿防抖，滚动用节流，定时器用完要清理。",
+        "wrong": "搜索和滚动都用尾沿防抖，持续滚动时也会定期上报。"
+      },
+      "misconceptions": [
+        "防抖会取消在途请求。",
+        "定时器保证准点执行。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-fe-key",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 2,
+      "title": "React 列表 key 与组件状态：插入一行后草稿串行",
+      "question": "React 待办列表的每行组件用本地状态保存草稿，key 用数组下标。在第二行打字，再往顶部插入任务，草稿为什么跑到另一条任务上？怎样修复并验证？",
+      "knowledgeIds": [
+        "kb-fe-key"
+      ],
+      "competencyId": "framework",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "还原行身份变化",
+          "weight": 25,
+          "keywords": [
+            "下标",
+            "位置",
+            "头插"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释本地状态归属",
+          "weight": 30,
+          "keywords": [
+            "复用",
+            "组件身份",
+            "本地状态"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "选择稳定键",
+          "weight": 25,
+          "keywords": [
+            "任务ID",
+            "稳定",
+            "同级唯一"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验证草稿与焦点",
+          "weight": 20,
+          "keywords": [
+            "重排",
+            "删除",
+            "焦点",
+            "排序"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "原来的第二行在插入后是第几行？谁现在拿到了 key 1？",
+        "deep": "新任务没有服务端 ID，保存后才有，怎样避免保存瞬间丢失输入焦点？",
+        "wrong": "每次渲染都生成随机 key 会保留这行之前的本地状态吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "原来 B 在下标 1，头插后这个位置成了 A。因为组件身份沿用了 key 1，A 复用了 B 的本地状态。应改用稳定、同级唯一的任务 ID。最后做头插、删除和重排，检查草稿和焦点是否仍跟着 B。",
+        "shallow": "下标变了导致状态复用，我会换成任务 ID。",
+        "wrong": "每次渲染都给每行生成随机数就能保留草稿。"
+      },
+      "misconceptions": [
+        "key 必须在整个网站全局唯一。",
+        "下标永远适合动态列表。"
+      ],
+      "phase": "early"
+    },
     {
       "id": "q-fe-el-01",
       "stage": "核心技术原理",
@@ -370,86 +1105,6 @@
         "认为完成一个任务就一定会绘制一帧。"
       ],
       "phase": "early"
-    },
-    {
-      "id": "q-fe-fiber-02",
-      "stage": "框架深度原理",
-      "type": "技术原理题",
-      "difficulty": 4,
-      "title": "React Fiber 架构解决了什么问题？如何实现可中断渲染？",
-      "question": "你在项目中用到了现代前端框架。以 React 为例，Fiber 架构究竟是为了解决什么性能痛点而设计的？它是如何做到“可中断、可恢复”协调的？",
-      "knowledgeIds": [
-        "kb-fe-react-fiber"
-      ],
-      "competencyId": "framework",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "旧版递归 Diff 阻塞主线程导致掉帧卡顿",
-          "weight": 25,
-          "keywords": [
-            "递归",
-            "阻塞",
-            "卡顿",
-            "掉帧",
-            "16.6",
-            "主线程"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "链表数据结构（child/sibling/return）支持中断恢复",
-          "weight": 30,
-          "keywords": [
-            "链表",
-            "child",
-            "sibling",
-            "return",
-            "指针",
-            "恢复"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "拆分 Render（可中断）与 Commit（同步不可中断）两阶段",
-          "weight": 25,
-          "keywords": [
-            "Render",
-            "Commit",
-            "两阶段",
-            "同步",
-            "可中断",
-            "时间切片"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "双缓存树与优先级调度（Lane）",
-          "weight": 20,
-          "keywords": [
-            "双缓存",
-            "优先级",
-            "Lane",
-            "workInProgress",
-            "并发"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "Fiber 把协调变成了可中断的，那 Commit 阶段把变更真正写到 DOM 时能不能也中断？为什么？",
-        "deep": "讲得很到位！那在 React 18 的并发特性里，useTransition 是怎么利用 Fiber 优先级机制来优化输入框卡顿的？",
-        "wrong": "其实 Fiber 并不是把虚拟 DOM 放到了 Web Worker 里运行，它依然在主线程上，只是通过链表结构把大任务切分成小的时间片。"
-      },
-      "sampleAnswers": {
-        "excellent": "旧版 React 的 Stack Reconciler 采用递归比对虚拟 DOM，组件树庞大时会长时间霸占主线程，导致动画掉帧和用户输入无响应。Fiber 将每个组件节点改造成包含 child、sibling、return 指针的链表结构，配合时间切片和 Lane 优先级模型，把整个更新拆成 Render 和 Commit 两阶段：Render 阶段构建双缓存 workInProgress 树，每处理完一个单元就检查剩余帧时间，随时可暂停让出主线程给高优交互；等整棵树算完，再在同步不可中断的 Commit 阶段一次性提交 DOM，防止页面出现半渲染残影。",
-        "shallow": "Fiber 主要是为了防止页面渲染太慢卡顿，它把更新拆分成了很多小任务，有空的时候再继续渲染，提升了用户体验。",
-        "wrong": "Fiber 是把 React 的虚拟 DOM Diff 计算全部放到多线程 Web Worker 里并行跑，这样主线程就不会卡顿了。"
-      },
-      "misconceptions": [
-        "将并发协调理解为默认在 Web Worker 中并行计算。",
-        "认为提交 DOM 变更时可以随意中断。"
-      ],
-      "phase": "mid"
     },
     {
       "id": "q-fe-perf-03",
@@ -673,6 +1328,294 @@
       "phase": "mid"
     },
     {
+      "id": "q-fe-narrow-01",
+      "stage": "进阶原理",
+      "phase": "mid",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "联合类型收窄与泛型约束",
+      "question": "怎样安全访问联合类型成员特有的属性，并写出类型安全的取值函数？",
+      "knowledgeIds": [
+        "kb-fe-narrow"
+      ],
+      "competencyId": "js-ts",
+      "misconceptions": [
+        "断言自动检查接口响应",
+        "所有字符串都是合法键"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "weight": 25,
+          "label": "用字面量字段构造可辨识联合",
+          "keywords": [
+            "字面量",
+            "联合"
+          ]
+        },
+        {
+          "id": "r2",
+          "weight": 25,
+          "label": "根据判别字段分支收窄类型",
+          "keywords": [
+            "分支",
+            "收窄"
+          ]
+        },
+        {
+          "id": "r3",
+          "weight": 25,
+          "label": "使用 K extends keyof T 约束键名",
+          "keywords": [
+            "extends",
+            "keyof"
+          ]
+        },
+        {
+          "id": "r4",
+          "weight": 25,
+          "label": "返回 T[K] 保留对应属性类型，断言无法替代运行时校验",
+          "keywords": [
+            "T[K]",
+            "断言",
+            "校验"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如何写类型守卫？",
+        "deep": "如何用 never 检查分支穷尽？",
+        "wrong": "断言会生成检查代码吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "用字面量字段构造可辨识联合。根据判别字段分支收窄类型。使用 K extends keyof T 约束键名。返回 T[K] 保留对应属性类型，断言无法替代运行时校验。",
+        "shallow": "用字面量字段构造可辨识联合",
+        "wrong": "断言自动检查接口响应"
+      }
+    },
+    {
+      "id": "q-fe-cache",
+      "stage": "进阶原理",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "title": "HTTP 缓存再验证：为什么请求发出却没有下载正文？",
+      "question": "同一张商品图第一次返回 200、Cache-Control: no-cache 和 ETag。再次访问时浏览器发送 If-None-Match，服务端返回 304。请解释这次请求为什么能显示图片，替换图片后又应该怎样返回？",
+      "knowledgeIds": [
+        "kb-fe-cache"
+      ],
+      "competencyId": "browser",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "区分缓存与复用",
+          "weight": 25,
+          "keywords": [
+            "允许存储",
+            "允许缓存",
+            "再验证",
+            "重新验证"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释条件请求",
+          "weight": 30,
+          "keywords": [
+            "ETag",
+            "If-None-Match",
+            "条件请求"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "说明 304 的来源",
+          "weight": 25,
+          "keywords": [
+            "本地副本",
+            "缓存副本",
+            "没有正文",
+            "复用"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明资源变化",
+          "weight": 20,
+          "keywords": [
+            "200",
+            "新内容",
+            "新标签",
+            "更新验证器"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "既然 no-cache 带有 no，为什么本地还有图片？",
+        "deep": "如果替换图片后错误地沿用原 ETag，用户看到什么？怎样用网络面板验证？",
+        "wrong": "304 没有图片正文，浏览器从哪里获得像素数据？"
+      },
+      "sampleAnswers": {
+        "excellent": "首先 no-cache 允许存储，但必须再验证。浏览器把旧 ETag 放入 If-None-Match 发条件请求。若标签匹配，304 没有正文，浏览器复用本地副本。若图片变化，应更新验证器并在条件不匹配时返回 200 和新内容。",
+        "shallow": "浏览器发送 ETag 做条件请求，304 时会复用缓存。",
+        "wrong": "no-cache 禁止保存任何内容，图片是 304 响应重新传过来的。"
+      },
+      "misconceptions": [
+        "304 与 200 传输相同的正文。",
+        "no-cache 和 no-store 完全一样。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-fe-vue-ref",
+      "stage": "进阶原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "Vue 3 响应式解构：购物车数字为什么不更新？",
+      "question": "Vue 3 的 setup 中写了 const cart = reactive({ count: 0 }); const { count } = cart。点击时执行 cart.count++，模板分别显示 count 和 cart.count。为什么一个停在 0？怎样保留解构写法？",
+      "knowledgeIds": [
+        "kb-fe-vue-ref"
+      ],
+      "competencyId": "framework",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "预测界面差异",
+          "weight": 25,
+          "keywords": [
+            "保持0",
+            "仍是0",
+            "变成1"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释快照与依赖",
+          "weight": 30,
+          "keywords": [
+            "原始值",
+            "数值快照",
+            "代理",
+            "依赖"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "正确建立关联",
+          "weight": 25,
+          "keywords": [
+            "toRefs",
+            "toRef(",
+            "保留关联"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "区分脚本与模板",
+          "weight": 20,
+          "keywords": [
+            ".value",
+            "解包",
+            "模板顶层"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "取出的 count 是普通数字还是一个能跟踪变化的引用？",
+        "deep": "如果取出的是嵌套对象，修改对象内部字段和替换整个对象有什么区别？",
+        "wrong": "把 cart.count 传给 ref，后续源属性变化会自动同步吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "第一次点击后 count 仍是0，cart.count 变成1。因为解构拿到原始值，后续读这个数值快照不会再经过代理收集依赖。我会用 const { count } = toRefs(cart) 保留关联。脚本里访问 count.value，模板顶层会自动解包。",
+        "shallow": "解构只取到了原始值，改用 toRefs 就可以了。",
+        "wrong": "只要外层是 reactive，解构的任何变量都会自动跟着更新。"
+      },
+      "misconceptions": [
+        "ref(cart.count) 和 toRef(cart, 'count') 完全等价。",
+        "模板里的所有嵌套 ref 都必然自动解包。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-fe-fiber-02",
+      "stage": "框架深度原理",
+      "type": "技术原理题",
+      "difficulty": 4,
+      "title": "React Fiber 架构解决了什么问题？如何实现可中断渲染？",
+      "question": "你在项目中用到了现代前端框架。以 React 为例，Fiber 架构究竟是为了解决什么性能痛点而设计的？它是如何做到“可中断、可恢复”协调的？",
+      "knowledgeIds": [
+        "kb-fe-react-fiber"
+      ],
+      "competencyId": "framework",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "旧版递归 Diff 阻塞主线程导致掉帧卡顿",
+          "weight": 25,
+          "keywords": [
+            "递归",
+            "阻塞",
+            "卡顿",
+            "掉帧",
+            "16.6",
+            "主线程"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "链表数据结构（child/sibling/return）支持中断恢复",
+          "weight": 30,
+          "keywords": [
+            "链表",
+            "child",
+            "sibling",
+            "return",
+            "指针",
+            "恢复"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "拆分 Render（可中断）与 Commit（同步不可中断）两阶段",
+          "weight": 25,
+          "keywords": [
+            "Render",
+            "Commit",
+            "两阶段",
+            "同步",
+            "可中断",
+            "时间切片"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "双缓存树与优先级调度（Lane）",
+          "weight": 20,
+          "keywords": [
+            "双缓存",
+            "优先级",
+            "Lane",
+            "workInProgress",
+            "并发"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "Fiber 把协调变成了可中断的，那 Commit 阶段把变更真正写到 DOM 时能不能也中断？为什么？",
+        "deep": "讲得很到位！那在 React 18 的并发特性里，useTransition 是怎么利用 Fiber 优先级机制来优化输入框卡顿的？",
+        "wrong": "其实 Fiber 并不是把虚拟 DOM 放到了 Web Worker 里运行，它依然在主线程上，只是通过链表结构把大任务切分成小的时间片。"
+      },
+      "sampleAnswers": {
+        "excellent": "旧版 React 的 Stack Reconciler 采用递归比对虚拟 DOM，组件树庞大时会长时间霸占主线程，导致动画掉帧和用户输入无响应。Fiber 将每个组件节点改造成包含 child、sibling、return 指针的链表结构，配合时间切片和 Lane 优先级模型，把整个更新拆成 Render 和 Commit 两阶段：Render 阶段构建双缓存 workInProgress 树，每处理完一个单元就检查剩余帧时间，随时可暂停让出主线程给高优交互；等整棵树算完，再在同步不可中断的 Commit 阶段一次性提交 DOM，防止页面出现半渲染残影。",
+        "shallow": "Fiber 主要是为了防止页面渲染太慢卡顿，它把更新拆分成了很多小任务，有空的时候再继续渲染，提升了用户体验。",
+        "wrong": "Fiber 是把 React 的虚拟 DOM Diff 计算全部放到多线程 Web Worker 里并行跑，这样主线程就不会卡顿了。"
+      },
+      "misconceptions": [
+        "将并发协调理解为默认在 Web Worker 中并行计算。",
+        "认为提交 DOM 变更时可以随意中断。"
+      ],
+      "phase": "mid"
+    },
+    {
       "id": "q-fe-proj-01",
       "stage": "项目经历深挖",
       "type": "项目深挖题",
@@ -743,207 +1686,298 @@
       "phase": "late"
     },
     {
-      "id": "q-fe-hr-01",
-      "stage": "综合行为与协作",
-      "type": "行为面试题",
-      "difficulty": 2,
-      "title": "跨端联调与组件交付分歧",
-      "question": "当产品交互、组件复用和接口排期冲突时，你如何协调各方？",
+      "id": "q-fe-race",
+      "stage": "综合场景",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "搜索请求竞态：最新输入为什么显示旧结果？",
+      "question": "React 搜索页先输入 A 再输入 AB。网络面板显示 AB 先返回，随后 A 的结果覆盖页面。已经加了防抖，为什么还有请求竞态？怎样同时处理旧请求的成功、报错和加载状态？",
       "knowledgeIds": [
-        "kb-fe-star"
+        "kb-fe-race"
       ],
-      "competencyId": "ui-arch",
+      "competencyId": "framework",
       "rubric": [
         {
           "id": "r1",
-          "label": "明确交付压力",
-          "weight": 20,
+          "label": "说明乱序与防抖边界",
+          "weight": 25,
           "keywords": [
-            "联调",
-            "排期",
-            "交互"
+            "乱序",
+            "完成顺序",
+            "在途",
+            "先返回"
           ]
         },
         {
           "id": "r2",
-          "label": "理解各方诉求",
+          "label": "隔离旧任务",
           "weight": 30,
           "keywords": [
-            "后端",
-            "产品",
-            "组件"
+            "序号",
+            "失效",
+            "清理函数",
+            "AbortController"
           ]
         },
         {
           "id": "r3",
-          "label": "推进验证",
-          "weight": 30,
+          "label": "保护所有写入",
+          "weight": 25,
           "keywords": [
-            "原型",
-            "Mock",
-            "契约"
+            "finally",
+            "错误",
+            "加载状态",
+            "取消异常"
           ]
         },
         {
           "id": "r4",
-          "label": "验收并复盘",
+          "label": "构造回归用例",
           "weight": 20,
           "keywords": [
-            "验收",
-            "埋点",
-            "复盘"
+            "反转",
+            "卸载",
+            "模拟",
+            "失败"
           ]
         }
       ],
       "followUps": {
-        "shallow": "哪项交互最难按期交付？",
-        "deep": "如果接口临时变更，如何防止多端同时出错？",
-        "wrong": "谁负责验证空数据和失败状态？"
+        "shallow": "旧请求的 finally 比新请求早执行，页面会有什么变化？",
+        "deep": "如果用户输入 A、AB、A，单纯比较搜索词还能分清两次 A 吗？",
+        "wrong": "两次输入间隔超过防抖时间，两个请求会不会都发出去？"
       },
       "sampleAnswers": {
-        "excellent": "筛选组件联调前，产品要求增加多级交互，后端排期不足。我负责做原型，展示弱网下的等待成本。大家约定先交付高频筛选，按字段契约用 Mock 并行开发。双端验收通过后，我们用埋点复盘，按使用率安排下一期。",
-        "shallow": "沟通后大家同意延期。",
-        "wrong": "先按我想的字段写，后端必须配合。"
+        "excellent": "防抖挡不住两个在途请求乱序。首先给每次查询递增序号，用清理函数让旧任务失效并用 AbortController 尝试取消。成功、错误和 finally 中的加载状态都只允许当前序号写入，取消异常不当业务错误。最后用可控 Promise 反转返回顺序，模拟旧请求失败和卸载，检查列表和加载提示。",
+        "shallow": "旧结果乱序了，我会用 AbortController 取消旧请求。",
+        "wrong": "防抖时间设得足够长就能保证响应顺序。"
       },
       "misconceptions": [
-        "忽略异常态的验收。",
-        "只强调工期，缺少可交付方案。"
+        "只检查成功回调就够了。",
+        "用输入字符串就能唯一标识任何一次查询。"
       ],
       "phase": "late"
     },
     {
-      "id": "q-fe-box-01",
-      "stage": "基础概念",
-      "phase": "early",
-      "type": "技术原理题",
-      "difficulty": 2,
-      "title": "盒模型与 BFC",
-      "question": "固定宽度组件加内边距后为何溢出？怎样让父元素包含浮动子元素？",
+      "id": "q-fe-layout",
+      "stage": "综合场景",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "强制同步布局：批量测量卡片为何越改越卡？",
+      "question": "一次点击要调整 300 张卡片。循环中先给当前卡片写 width，再读 offsetHeight 设置标记。Performance 里出现反复的 Layout。怎样证明是读写顺序造成的？要求拿到新宽度下的高度。",
       "knowledgeIds": [
-        "kb-fe-box"
+        "kb-fe-layout"
       ],
-      "competencyId": "browser",
-      "misconceptions": [
-        "border-box 包括外边距",
-        "浮动总会撑高普通父元素"
-      ],
+      "competencyId": "perf",
       "rubric": [
         {
           "id": "r1",
+          "label": "识别触发条件",
           "weight": 25,
-          "label": "content-box 的宽度只包含内容",
           "keywords": [
-            "content-box",
-            "内容"
+            "布局失效",
+            "强制布局",
+            "几何",
+            "同步读取"
           ]
         },
         {
           "id": "r2",
-          "weight": 25,
-          "label": "border-box 将内边距和边框计入指定宽度",
+          "label": "保证读取的是新尺寸",
+          "weight": 30,
           "keywords": [
-            "border-box",
-            "内边距",
-            "边框"
+            "统一写",
+            "批量写",
+            "集中读",
+            "新高度"
           ]
         },
         {
           "id": "r3",
+          "label": "定位调用与比较性能",
           "weight": 25,
-          "label": "flow-root 创建 BFC 并包含内部浮动",
           "keywords": [
-            "flow-root",
-            "BFC",
-            "浮动"
+            "调用栈",
+            "布局次数",
+            "总耗时",
+            "录制"
           ]
         },
         {
           "id": "r4",
-          "weight": 25,
-          "label": "几何尺寸变化可能触发布局，批量读写可减少强制同步布局",
+          "label": "核对视觉正确性",
+          "weight": 20,
           "keywords": [
-            "布局",
-            "批量",
-            "重排"
+            "标记",
+            "尺寸",
+            "高度变化",
+            "换行"
           ]
         }
       ],
       "followUps": {
-        "shallow": "边框占多少宽度？",
-        "deep": "交错读取布局信息与改样式有什么代价？",
-        "wrong": "外边距包含在 border-box 吗？"
+        "shallow": "如果把读高度提前到改宽度之前，长文本换行后读到的高度还对吗？",
+        "deep": "字体加载后卡片高度又变了，你如何补测而避免观察回调自激？",
+        "wrong": "把原循环完整搬到 requestAnimationFrame 里，读写顺序发生改变了吗？"
       },
       "sampleAnswers": {
-        "excellent": "content-box 的宽度只包含内容。border-box 将内边距和边框计入指定宽度。flow-root 创建 BFC 并包含内部浮动。几何尺寸变化可能触发布局，批量读写可减少强制同步布局。",
-        "shallow": "content-box 的宽度只包含内容",
-        "wrong": "border-box 包括外边距"
-      }
+        "excellent": "宽度写入会使布局失效，随后同步读取几何信息可能触发强制布局。首先录制交互，从调用栈对齐读取与布局。其次统一写宽度，集中读取新高度，最后批量写标记，确保标记不改变尺寸。用同一批长短文本对比布局次数和总耗时，核对换行后的标记。",
+        "shallow": "可能是强制布局，我会批量写宽度再集中读。",
+        "wrong": "只要用 requestAnimationFrame 包住整个循环就一定没有布局开销。"
+      },
+      "misconceptions": [
+        "每次读 offsetHeight 都一定触发完整重排。",
+        "总是先读旧高度再写宽度就能满足要求。"
+      ],
+      "phase": "late"
     },
     {
-      "id": "q-fe-narrow-01",
-      "stage": "进阶原理",
-      "phase": "mid",
-      "type": "技术原理题",
-      "difficulty": 3,
-      "title": "联合类型收窄与泛型约束",
-      "question": "怎样安全访问联合类型成员特有的属性，并写出类型安全的取值函数？",
+      "id": "q-fe-dialog",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 4,
+      "title": "模态弹窗焦点管理：怎样验收纯键盘操作？",
+      "question": "请结合组件项目或这个案例。删除弹窗打开后，按 Tab 能跑到背景，确认删除后原按钮消失，键盘用户找不到位置。你怎样设计焦点管理、关闭行为和验收步骤？",
       "knowledgeIds": [
-        "kb-fe-narrow"
+        "kb-fe-dialog"
       ],
-      "competencyId": "js-ts",
-      "misconceptions": [
-        "断言自动检查接口响应",
-        "所有字符串都是合法键"
-      ],
+      "competencyId": "ui-arch",
+      "isProjectQuestion": true,
       "rubric": [
         {
           "id": "r1",
+          "label": "建立入口和语义",
           "weight": 25,
-          "label": "用字面量字段构造可辨识联合",
           "keywords": [
-            "字面量",
-            "联合"
+            "可访问名称",
+            "标题",
+            "取消",
+            "初始焦点"
           ]
         },
         {
           "id": "r2",
-          "weight": 25,
-          "label": "根据判别字段分支收窄类型",
+          "label": "限制模态范围",
+          "weight": 30,
           "keywords": [
-            "分支",
-            "收窄"
+            "Tab",
+            "背景",
+            "showModal",
+            "不可交互"
           ]
         },
         {
           "id": "r3",
+          "label": "关闭与恢复",
           "weight": 25,
-          "label": "使用 K extends keyof T 约束键名",
           "keywords": [
-            "extends",
-            "keyof"
+            "Escape",
+            "触发按钮",
+            "下一行",
+            "列表标题"
           ]
         },
         {
           "id": "r4",
-          "weight": 25,
-          "label": "返回 T[K] 保留对应属性类型，断言无法替代运行时校验",
+          "label": "描述可复测验收",
+          "weight": 20,
           "keywords": [
-            "T[K]",
-            "断言",
-            "校验"
+            "读屏",
+            "空列表",
+            "逆向",
+            "Shift"
           ]
         }
       ],
       "followUps": {
-        "shallow": "如何写类型守卫？",
-        "deep": "如何用 never 检查分支穷尽？",
-        "wrong": "断言会生成检查代码吗？"
+        "shallow": "如果用户刚打开就按回车，你希望默认执行删除还是取消？",
+        "deep": "弹窗内再打开确认框，按一次 Escape 应当关闭哪一层，焦点回哪里？",
+        "wrong": "加了 aria-modal，浏览器就一定会阻止用户点背景吗？"
       },
       "sampleAnswers": {
-        "excellent": "用字面量字段构造可辨识联合。根据判别字段分支收窄类型。使用 K extends keyof T 约束键名。返回 T[K] 保留对应属性类型，断言无法替代运行时校验。",
-        "shallow": "用字面量字段构造可辨识联合",
-        "wrong": "断言自动检查接口响应"
-      }
+        "excellent": "首先用原生 dialog 的 showModal 让背景不可交互，通过标题提供可访问名称，初始焦点放取消。检查 Tab 和 Shift+Tab 不能跑到背景。支持 Escape 取消并还焦触发按钮。删除成功则移到下一行，空列表时移到可聚焦的列表标题。最后用读屏和键盘逆向遍历验证。",
+        "shallow": "我会限制 Tab，不让焦点到背景，支持 Escape 关闭。",
+        "wrong": "只要把遮罩层放到最上面，键盘就无法操作后面的元素。"
+      },
+      "misconceptions": [
+        "aria-modal 会自动管理所有键盘操作。",
+        "删除触发元素后不用再处理焦点。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-fe-rollout",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 5,
+      "title": "前端发布与回滚：旧标签页加载新路由白屏",
+      "question": "你的项目上线后，旧标签页首次进入订单路由时白屏，刷新后恢复。日志里旧哈希的 JS 分块返回 404，系统经 CDN 发布。请设计定位、无损恢复、发布顺序与回滚验证方案，用户还有未提交草稿。",
+      "knowledgeIds": [
+        "kb-fe-rollout"
+      ],
+      "competencyId": "perf",
+      "isProjectQuestion": true,
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "验证跨版本证据",
+          "weight": 25,
+          "keywords": [
+            "旧分块",
+            "页面版本",
+            "旧标签页",
+            "源站"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "保证发布与保留顺序",
+          "weight": 30,
+          "keywords": [
+            "先上传",
+            "切换入口",
+            "保留旧",
+            "再验证"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "保护用户状态",
+          "weight": 25,
+          "keywords": [
+            "草稿",
+            "限制重试",
+            "循环刷新",
+            "离线"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "演练回滚",
+          "weight": 20,
+          "keywords": [
+            "回滚",
+            "错误率",
+            "跨版本",
+            "恢复"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果入口 HTML 已经不缓存，发布前打开的页面还会请求旧分块吗？",
+        "deep": "保留旧资源成本很高，你会根据哪些数据设置清理时间？",
+        "wrong": "用户正在编辑订单，直接强制刷新会丢掉什么？"
+      },
+      "sampleAnswers": {
+        "excellent": "首先保留旧标签页跨版本复现，关联页面版本和旧分块 URL，对比 CDN 与源站的 404。发布时先上传并验证哈希资源，再切换入口，要求入口再验证，并按活跃会话保留旧资源。区分离线和版本失效，先保护草稿再提示更新，限制重试避免循环刷新。最后演练回滚并检查依赖完整、草稿恢复和分版本错误率。",
+        "shallow": "旧分块没了，我会保留旧资源，出错时提示刷新。",
+        "wrong": "每次发布都清空所有旧资源，用户白屏后自动无限刷新即可。"
+      },
+      "misconceptions": [
+        "入口不用缓存就可以立即删除全部旧分块。",
+        "CDN 清缓存一定能恢复源站已经删除的文件。"
+      ],
+      "phase": "late"
     }
   ]
 }

@@ -9,11 +9,11 @@
 | `index.json` | 总清单。记录标题、版本、面试官和策略文件路径，以及按显示顺序排列的岗位列表。 |
 | `interviewers.json` | 面试官角色、风格与语音配置。可选的 `positionIds` 缺省或为空数组时适用于全部岗位。 |
 | `strategies.json` | 面试策略、候选人级别和企业类型。现有策略的选题和追问规则由面试服务执行。 |
-| `positions/java-backend.json` | Java 后端，12 条知识、12 道题。 |
-| `positions/web-frontend.json` | Web 前端，9 条知识、9 道题。 |
-| `positions/ai-algorithm.json` | AI / Python 算法，9 条知识、9 道题。 |
+| `positions/java-backend.json` | Java 后端，20 条知识、20 道题。 |
+| `positions/web-frontend.json` | Web 前端，20 条知识、20 道题。 |
+| `positions/ai-algorithm.json` | AI / Python 算法，20 条知识、20 道题。 |
 
-内置 3 个岗位、30 条知识、30 道题。没有公共题库。修改现有岗位时只编辑对应的一个文件。
+内置 3 个岗位、60 条知识、60 道题。每个岗位按 L1 至 L5 排列，分别有 2、5、7、5、1 道题。题库顺序方便专项练习，完整面试仍按阶段与策略选题。没有公共题库。修改现有岗位时只编辑对应的一个文件。
 
 ## 新增岗位
 
