@@ -52,6 +52,15 @@ export const THEMES: readonly ThemeManifest[] = [
     preview: { chrome: '#164c8c', canvas: '#edf1f7', card: '#ffffff', accent: '#164c8c', radius: 1 },
     load: () => import('./packages/xinchuang-ent'),
   },
+  {
+    id: 'multi-accent',
+    name: '多强调色',
+    tagline: '暖白底色 · 蓝黄双强调色',
+    scheme: 'light',
+    layout: 'sidebar',
+    preview: { chrome: '#f6e8c6', canvas: '#fffdf7', card: '#eff6ff', accent: '#2563eb', radius: 5 },
+    load: () => import('./packages/multi-accent'),
+  },
 ]
 
 export function resolveThemeId(raw?: string | null): ThemeId {
