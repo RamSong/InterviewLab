@@ -10,7 +10,7 @@ import type {
 import type { Destination } from '../components/Icons'
 import type { PracticeId } from '../pages/Training'
 
-export type ThemeId = 'studio-light' | 'obsidian-dark' | 'editorial-paper' | 'xinchuang-gov' | 'xinchuang-ent'
+export type ThemeId = 'studio-light' | 'obsidian-dark' | 'editorial-paper' | 'xinchuang-gov' | 'xinchuang-ent' | 'multi-accent'
 export type ThemeLayoutKind = 'sidebar' | 'topnav' | 'masthead' | 'frameset' | 'portal'
 export type PageId = Destination | 'report' | 'live'
 export type ThemeManifest = {
