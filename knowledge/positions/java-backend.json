@@ -44,6 +44,42 @@
   },
   "knowledge": [
     {
+      "id": "kb-java-list",
+      "domain": "软件开发 · Java",
+      "title": "ArrayList 与 LinkedList 的底层原理、性能差异及使用场景",
+      "source": "Oracle Java SE 21 API Documentation · ArrayList / LinkedList",
+      "version": "Java 21",
+      "keywords": [
+        "ArrayList",
+        "LinkedList",
+        "List",
+        "Java集合",
+        "动态数组",
+        "双向链表",
+        "随机访问",
+        "时间复杂度",
+        "扩容机制",
+        "数组拷贝",
+        "内存占用",
+        "缓存局部性",
+        "迭代器",
+        "集合选型"
+      ],
+      "summary": "ArrayList 基于动态数组实现，LinkedList 基于双向链表实现。ArrayList 支持 O(1) 时间复杂度的按下标访问，尾部追加的均摊时间复杂度为 O(1)，在中间插入或删除元素通常需要移动后续元素。LinkedList 按下标访问时需要从距离目标位置较近的一端开始遍历，最坏时间复杂度为 O(n)。对于已定位的节点，链表可以通过修改节点之间的引用完成插入或删除。实际开发中应结合访问模式、数据规模、内存开销和操作位置进行选型，不能简单认为链表的增删性能一定优于数组。",
+      "keyPoints": [
+        "ArrayList 使用动态数组存储元素引用，LinkedList 使用双向链表，每个节点包含元素及前后节点引用。",
+        "ArrayList 按下标访问的时间复杂度为 O(1)，LinkedList 按下标访问的最坏时间复杂度为 O(n)。",
+        "ArrayList 尾部追加元素的均摊时间复杂度为 O(1)，单次触发扩容时可能需要 O(n) 的数组复制。",
+        "ArrayList 在头部或中间插入、删除元素时，通常需要移动后续元素。",
+        "LinkedList 在已通过迭代器定位目标位置后，插入或删除节点只需要修改相邻引用，操作本身为 O(1)。",
+        "LinkedList 按下标插入或删除时仍需考虑定位节点的成本，最坏时间复杂度为 O(n)。",
+        "ArrayList 的元素引用连续存储，通常具有更好的缓存局部性；LinkedList 的节点存在额外的对象和引用开销。",
+        "ArrayList 可以通过指定初始容量减少已知数据规模下的重复扩容，但不宜盲目分配过大的容量。",
+        "ArrayList 和 LinkedList 默认都不保证线程安全，并发修改时需要考虑同步机制或合适的并发集合。",
+        "频繁随机访问、顺序遍历和尾部追加的场景通常优先考虑 ArrayList；频繁操作两端时还应考虑 ArrayDeque。"
+      ]
+    },
+    {
       "id": "kb-mysql-bplus",
       "domain": "数据库与存储",
       "title": "MySQL InnoDB B+ 树索引原理",
@@ -365,9 +401,627 @@
         "用同口径压测和超时演练验证。",
         "约定责任人、监控与回滚条件。"
       ]
+    },
+    {
+      "id": "kb-java-map-collision",
+      "domain": "软件开发 · Java",
+      "title": "HashMap 的哈希冲突与键相等性",
+      "source": "Java SE 21 API · Object.equals/hashCode、Map.put、HashMap；OpenJDK 21 HashMap.putVal",
+      "version": "Java 21",
+      "keywords": ["HashMap", "哈希冲突", "哈希碰撞", "hashCode", "equals", "同一个桶", "覆盖", "红黑树"],
+      "summary": "哈希值帮助缩小查找范围，键是否相等决定是否替换旧值。不同实例可以代表同一个业务键。正确实现 equals 和 hashCode 时，相等的键必须有相同的哈希值，反过来不成立。",
+      "keyPoints": [
+        "在 OpenJDK 21 中，HashMap 先用扰动后的哈希值定位桶，再结合哈希、引用相同或 equals 相等来识别已有键。落在同一个桶不代表键相等。",
+        "例如两个商品键都返回 7，但按商品编号比较并不相等。依次 put 后保留两条映射。再用同编号的等价键写入，只更新对应的值。",
+        "只重写 equals 而沿用不相容的 hashCode，可能让相等的键落入不同桶，查找或替换失败。",
+        "严重冲突会增加查找成本。OpenJDK 21 在桶较长时可能先扩容，容量足够时才考虑树化。树化不会改变键相等的语义。"
+      ]
+    },
+    {
+      "id": "kb-java-map-mutable-key",
+      "domain": "软件开发 · Java",
+      "title": "HashMap 可变键导致查询失败的定位与修复",
+      "source": "Java SE 21 API · Map 对可变键的约束；OpenJDK 21 HashMap.Node、getNode",
+      "version": "Java 21",
+      "keywords": ["可变键", "可变对象", "商品改名", "商品名称", "改名后", "原对象", "返回 null", "查不到", "不可变键", "稳定标识", "旧哈希"],
+      "summary": "如果一个对象作为键期间发生影响 equals 比较的变化，Map 规范不保证此后的行为。HashMap 不会监听对象字段变化。排查时应对比写入和查询时的键字段与哈希值，而不是假定记录已删除。",
+      "keyPoints": [
+        "OpenJDK 21 的节点保存插入时计算的哈希。名称变化若导致哈希改变，查询用新哈希定位并匹配节点，即使用原对象也可能查不到。",
+        "可用单条记录做对照实验。记录改名前后的 hashCode、containsKey 和 size，再遍历 entrySet 核对旧记录。只改不参与相等比较和哈希计算的字段作为对照。",
+        "若名称变化未改变哈希，不能断言查询一定失败。即使新旧哈希碰巧落在同一桶，节点的哈希检查也可能失败。",
+        "优先用稳定且唯一的商品 ID 作键，将名称放入值。若必须换键，在修改前按旧键移除，再以新键插入并处理冲突。已变更的坏键可从可信数据重建索引。"
+      ]
+    },
+    {
+      "id": "kb-java-map-counter",
+      "domain": "软件开发 · Java",
+      "title": "ConcurrentHashMap 并发计数的丢失更新与原子操作",
+      "source": "Java SE 21 API · ConcurrentHashMap.merge/compute/computeIfAbsent、LongAdder.sum、AtomicLong.incrementAndGet",
+      "version": "Java 21",
+      "keywords": ["ConcurrentHashMap", "浏览量", "丢失更新", "并发计数", "读改写", "merge", "compute", "LongAdder", "AtomicLong"],
+      "summary": "线程安全的 get 和 put 不会自动组成原子的读改写。单 JVM 内，对同一商品可用 merge 将初始化和累加合在一次原子操作中。热点计数还要区分实时精确读数和统计吞吐量。",
+      "keyPoints": [
+        "假设初始值为 7，线程甲和乙都读到 7，随后各写入 8。两个请求都执行完成，结果仍比预期的 9 少 1。",
+        "ConcurrentHashMap<String, Integer> 可用 counts.merge(id, 1, Integer::sum)。首次写入 1，已有值则原子累加。compute 也可以，但要处理旧值为 null 的情况。",
+        "若映射稳定且不删除，可用 computeIfAbsent 初始化 AtomicLong 或 LongAdder，再递增。仅初始化是原子的，不能把后续任意操作都视为同一原子步骤。",
+        "单键需要每次递增后的精确值可用 AtomicLong.incrementAndGet。高竞争统计可考虑 LongAdder，但并发更新时 sum() 不保证原子快照。",
+        "压测前固定单进程、同一商品和初值，确认所有任务成功且结束后再读数。多实例各自的本地 Map 无法保证全局总数。"
+      ]
+    },
+    {
+      "id": "kb-java-string-equality",
+      "domain": "软件开发 · Java",
+      "title": "String 内容相等与引用相同",
+      "source": "Java SE 21 API · String.equals、Objects.equals；JLS 21 §15.21.3",
+      "version": "Java 21",
+      "keywords": [
+        "String",
+        "字符串",
+        "==",
+        "equals",
+        "字符串常量池",
+        "new String",
+        "商品状态",
+        "空值"
+      ],
+      "summary": "两个 String 变量可以指向不同对象却包含相同字符。== 比较引用，String.equals 比较字符序列。业务字段应按业务规则比较内容。",
+      "keyPoints": [
+        "示例：String a = \"ON\", b = new String(\"ON\")。b 为新对象，因此 a == b 为 false，而 a.equals(b) 为 true。",
+        "相同字面量会共享常量池中的实例，因此只用字面量测试可能掩盖错误。外部输入不保证与字面量共享引用。",
+        "已知常量可写成 \"ON\".equals(status)。Objects.equals(a,b) 在两者都为 null 时也返回 true，是否允许缺失值需根据业务决定。"
+      ]
+    },
+    {
+      "id": "kb-java-ordered-set",
+      "domain": "软件开发 · Java",
+      "title": "List 与 Set 的去重及首次出现顺序",
+      "source": "Java SE 21 API · List、Set、LinkedHashSet、HashSet",
+      "version": "Java 21",
+      "keywords": [
+        "去重",
+        "首次出现",
+        "商品标签",
+        "LinkedHashSet",
+        "HashSet",
+        "插入顺序",
+        "重复标签",
+        "列表"
+      ],
+      "summary": "List 可保留重复项，Set 按相等规则去重。需要保留首次出现顺序时，可使用 LinkedHashSet，或用一个集合判重、另一个列表保存结果。",
+      "keyPoints": [
+        "示例：按顺序输入 B、A、B、C，首次出现的顺序是 B、A、C。排序会改变这项业务要求。",
+        "LinkedHashSet 按插入顺序迭代，普通 add 再次添加已存在的元素不会改变原位置。HashSet 不承诺迭代顺序。",
+        "可用 new ArrayList<>(new LinkedHashSet<>(tags)) 返回独立列表。散列分布良好时，处理 n 条输入预期耗时 O(n)，需要 O(k) 空间保存 k 个不同标签。",
+        "若标签含大小写、前后空格或空值，先确定什么算重复。可用规范化后的值判重，输出仍保留第一次出现的原文。"
+      ]
+    },
+    {
+      "id": "kb-java-iterator-remove",
+      "domain": "软件开发 · Java",
+      "title": "ArrayList 遍历删除与迭代器失效",
+      "source": "Java SE 21 API · ArrayList、Iterator.remove、Collection.removeIf",
+      "version": "Java 21",
+      "keywords": [
+        "增强 for",
+        "遍历删除",
+        "ConcurrentModificationException",
+        "迭代器",
+        "removeIf",
+        "失效商品",
+        "漏删",
+        "结构性修改"
+      ],
+      "summary": "增强 for 遍历 ArrayList 时，绕过迭代器直接增删元素会破坏迭代状态。快速失败检查只能帮助发现错误，不能依靠抛异常判断删除是否正确。",
+      "keyPoints": [
+        "在 OpenJDK 21 中，迭代器记录预期修改次数。直接调用列表的 remove 会改变结构，后续 next 检查到不一致时可能抛出 ConcurrentModificationException。单线程也会触发。",
+        "如果循环提前结束，没有执行后续检查，就可能漏掉元素且不抛异常。不要依赖某个 JDK 实现的具体异常时机。",
+        "对可修改的 ArrayList 可用 removeIf 批量筛除。需要逐个处理时，调用 next 后使用该迭代器的 remove，每次 next 后最多删除一次。",
+        "验证空列表、连续命中、全部命中和没有命中的输入，检查剩余项及其顺序。若要求保留原列表，则筛选生成新列表。"
+      ]
+    },
+    {
+      "id": "kb-java-ranking-snapshot",
+      "domain": "Java 后端 · 项目实践",
+      "title": "商品热榜的统计窗口、重复上报与一致快照",
+      "source": "Java SE 21 API · ConcurrentHashMap、LongAdder.sum；项目设计示例",
+      "version": "Java 21",
+      "keywords": [
+        "热榜",
+        "统计窗口",
+        "跨实例",
+        "重复上报",
+        "事件 ID",
+        "快照",
+        "迟到事件",
+        "离线对账",
+        "水位线"
+      ],
+      "summary": "单机线程安全不保证多实例统计完整，也不保证跨键读取的是同一时刻的结果。先约定窗口、去重和迟到规则，再选择聚合、发布和对账方案。",
+      "keyPoints": [
+        "先定义计数单位。例如按唯一浏览事件计数，以事件时间划分左闭右开的分钟窗口。同一用户的两次主动访问与同一事件的重复投递要区分。",
+        "每个实例只看到局部流量。用全局稳定事件 ID 去重，并保证去重记录和计数更新同时生效，或保留可重放的唯一事件明细再汇总。",
+        "多线程遍历 ConcurrentHashMap 不能得到原子全表快照，LongAdder.sum() 在并发写入时也不保证原子快照。可在窗口封闭后生成不可变版本并一次切换读取入口。",
+        "示例：按商品分区汇总，收齐各分区同一窗口的结果后按浏览量降序、商品 ID 升序取前十。某分区落后时可展示上一版并标记时间。",
+        "用重复投递、跨分钟迟到、分区重启和并列第十名做回放。与相同截止时间和规则下的唯一事件明细对账，统计差异率和发布延迟。"
+      ]
     }
   ],
   "questions": [
+    {
+      "id": "q-java-string-equality",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 1,
+      "phase": "early",
+      "title": "商品状态都是 ON，为什么 String 用 == 判断却失败？",
+      "question": "String a = \"ON\"; String b = new String(\"ON\"); 这两个字符串表示商品状态。a == b 和 a.equals(b) 分别返回什么？如果 b 来自接口且可能为 null，你会怎么判断商品是否上架？",
+      "knowledgeIds": [
+        "kb-java-string-equality"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "正确预测两次比较的结果",
+          "weight": 25,
+          "keywords": [
+            "false",
+            "false 和 true",
+            "false、true",
+            "一假一真"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释引用比较与内容比较",
+          "weight": 35,
+          "keywords": [
+            "引用",
+            "同一个对象",
+            "内容",
+            "字符序列"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "说明新对象与字面量的区别",
+          "weight": 15,
+          "keywords": [
+            "新对象",
+            "不同对象",
+            "常量池",
+            "新实例"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "提供安全的空值判断",
+          "weight": 25,
+          "keywords": [
+            "\"ON\".equals",
+            "Objects.equals",
+            "常量放在前面",
+            "判空",
+            "空指针"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "把 b 也直接赋值为字面量 \"ON\"，第一次比较会怎样？",
+        "deep": "两个状态都缺失时 Objects.equals 返回什么？这能用来判断商品已上架吗？",
+        "wrong": "如果创建了两件内容完全一样的对象，内容相同是否意味着两个变量指向同一个对象？"
+      },
+      "sampleAnswers": {
+        "excellent": "首先，两个结果分别是 false 和 true。== 比较引用，new String 创建了新对象。String.equals 比较内容，所以字符序列相同就相等。因为接口可能返回 null，我用 \"ON\".equals(b)，把常量放在前面避免空指针。即使相同字面量在常量池中共享，也不能依赖这种行为判断业务状态。",
+        "shallow": "结果是 false 和 true，equals 看内容。我平时直接用 b.equals(\"ON\")。",
+        "wrong": "只要字符一样，两个判断都是 true，直接用双等号就行。"
+      },
+      "misconceptions": [
+        "所有字符串都会自动共享同一个对象。",
+        "两个变量都是 null 就表示商品已上架。"
+      ]
+    },
+    {
+      "id": "q-java-ordered-set",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 1,
+      "phase": "early",
+      "title": "商品标签如何去重并保留首次出现顺序？",
+      "question": "页面收到商品标签列表 [B, A, B, C]，要求去重后按首次出现顺序返回一个新列表，原列表不能改。结果是什么？你会用什么 Java 集合？",
+      "knowledgeIds": [
+        "kb-java-ordered-set"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "给出正确顺序并说明保留规则",
+          "weight": 25,
+          "keywords": [
+            "BAC",
+            "首次出现",
+            "第一次出现",
+            "保留第一个"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "选择可行的判重方式",
+          "weight": 25,
+          "keywords": [
+            "LinkedHashSet",
+            "HashSet 判重",
+            "seen.add",
+            "distinct()"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "说明如何维持原有顺序",
+          "weight": 30,
+          "keywords": [
+            "插入顺序",
+            "遍历顺序",
+            "遇到顺序",
+            "不保证顺序",
+            "按原顺序"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "生成独立结果，保留输入",
+          "weight": 20,
+          "keywords": [
+            "新列表",
+            "ArrayList",
+            "不修改",
+            "保留原列表",
+            "toList()"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果直接遍历普通 HashSet，你怎么保证 B 一定排在 A 前面？",
+        "deep": "如果 b 和 B 也算重复，但要保留首次输入的大小写，你会分别存什么？",
+        "wrong": "假设改成先排序再去重，输入里的 B 和 A 谁会排在前面？符合页面要求吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "结果是 B、A、C，保留每个标签首次出现的位置。首先按原顺序把标签加入 LinkedHashSet，因为它按插入顺序迭代，重复添加 B 不会改变位置。普通 HashSet 不保证顺序。最后用 new ArrayList<>(set) 生成新列表，不修改原输入。",
+        "shallow": "结果是 B、A、C。用 LinkedHashSet 去重，然后转成列表。",
+        "wrong": "用普通 HashSet 去重就行，它遍历时一定会按照添加顺序返回。"
+      },
+      "misconceptions": [
+        "用 TreeSet 排序就能保持首次出现顺序。",
+        "List 默认自动去重。"
+      ]
+    },
+    {
+      "id": "q-java-list-01",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "ArrayList 与 LinkedList 的区别及实际选型",
+      "question": "在你之前的学习或者项目开发中，使用过 ArrayList 和 LinkedList 吗？能结合它们的底层实现，说说两者有什么区别，以及你会如何选择吗？",
+      "knowledgeIds": [
+        "kb-java-list"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "准确说明两种集合的底层数据结构",
+          "weight": 25,
+          "keywords": [
+            "动态数组",
+            "数组结构",
+            "双向链表",
+            "双向链表结构"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释随机访问的性能差异及原因",
+          "weight": 25,
+          "keywords": [
+            "随机访问",
+            "下标访问",
+            "索引访问",
+            "遍历节点",
+            "逐个查找",
+            "顺序查找"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "分析插入和删除操作的成本，考虑定位节点的开销",
+          "weight": 30,
+          "keywords": [
+            "移动元素",
+            "移动后续元素",
+            "数组拷贝",
+            "定位节点",
+            "查找位置",
+            "修改引用",
+            "修改指针"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "能够结合实际业务需求进行合理选型",
+          "weight": 20,
+          "keywords": [
+            "频繁查询",
+            "尾部追加",
+            "随机读取",
+            "内存开销",
+            "缓存局部性",
+            "两端操作",
+            "ArrayDeque"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "你刚才提到了两者的性能差异。假设一个集合中有十万个元素，现在需要读取第五万个元素，两种集合分别是怎么找到它的？",
+        "deep": "假设现在有一百万条数据，需要频繁进行尾部追加和随机读取，偶尔还需要删除中间的数据。你会选择哪种集合？如果希望进一步降低内存开销和扩容成本，你会怎么优化？",
+        "wrong": "假设现在需要删除 LinkedList 中第五万个元素，而且你手上只有它的下标。你认为找到这个元素需要多长时间？这个过程会影响整体删除性能吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "ArrayList 底层采用动态数组，LinkedList 底层采用双向链表。ArrayList 可以通过下标访问元素，支持 O(1) 的随机访问，而 LinkedList 需要从距离目标较近的一端开始遍历节点，最坏时间复杂度为 O(n)。在插入和删除方面，ArrayList 在中间操作时通常需要移动后续元素，而 LinkedList 在已经定位节点的情况下，只需要修改引用。但如果通过下标操作，LinkedList 仍然需要考虑查找位置的成本。实际项目中，对于频繁查询和尾部追加的业务，我通常优先选择 ArrayList，因为它的缓存局部性较好，额外内存开销通常也更小。如果主要进行两端操作，我还会考虑 ArrayDeque。",
+        "shallow": "ArrayList 是数组，LinkedList 是链表。ArrayList 查询比较快，LinkedList 增删比较快，具体使用哪个要看业务需求。",
+        "wrong": "LinkedList 在任何情况下插入和删除元素的时间复杂度都是 O(1)，所以只要涉及数据增删，就应该选择 LinkedList。"
+      },
+      "misconceptions": [
+        "LinkedList 的插入和删除一定比 ArrayList 快。",
+        "LinkedList 可以通过下标直接访问任意元素。",
+        "ArrayList 每次添加元素都需要扩容。",
+        "ArrayList 的尾部追加操作一定是 O(n)。",
+        "ArrayList 和 LinkedList 都是线程安全的。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-java-ioc-05",
+      "stage": "框架深度原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "Spring IoC 如何为同一个接口选择实现？",
+      "question": "订单服务依赖通知接口，容器中同时注册了短信和邮件两个实现。如何让服务使用邮件实现，并在单元测试中替换它？这体现了怎样的控制反转？",
+      "knowledgeIds": [
+        "kb-spring-ioc"
+      ],
+      "competencyId": "spring",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明 IoC 的依赖创建与装配职责",
+          "weight": 25,
+          "keywords": [
+            "容器",
+            "IoC",
+            "创建",
+            "装配"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "使用接口与构造器注入",
+          "weight": 25,
+          "keywords": [
+            "构造器",
+            "构造函数",
+            "接口",
+            "注入"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "解决多个候选 Bean 的歧义",
+          "weight": 30,
+          "keywords": [
+            "@Qualifier",
+            "@Primary",
+            "限定符",
+            "候选"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "展示脱离容器的单元测试",
+          "weight": 20,
+          "keywords": [
+            "替身",
+            "Mock",
+            "单元测试",
+            "手动传入"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果订单服务直接 new 邮件实现，测试时换成记录调用的实现要改哪里？",
+        "deep": "另一个服务默认需要短信时，@Primary 和局部 @Qualifier 怎么搭配？",
+        "wrong": "如果两个实现都注册成 Bean，又没有任何限定信息，容器怎样确定唯一候选？"
+      },
+      "sampleAnswers": {
+        "excellent": "由 Spring 容器创建和装配 Bean，订单服务只声明通知接口这一依赖。通过构造器注入，在参数上标注 @Qualifier(\"email\")，让它与邮件实现的限定符匹配。如果多数调用都需要邮件，也可设置一个 @Primary 默认候选。单元测试里直接构造订单服务，传入记录调用的替身并断言收件人和内容，无需启动容器。",
+        "shallow": "把两个实现都交给 Spring 管理，再注入邮件服务。",
+        "wrong": "只要写了 @Autowired，Spring 就知道订单应该用邮件发送，不需要区分两个实现。"
+      },
+      "misconceptions": [
+        "把依赖注入等同于字段上的 @Autowired 注解。",
+        "认为同一接口的多个 Bean 会自动按业务语义选出唯一实现。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-java-atomic-07",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "volatile 计数器为什么仍会丢失更新？",
+      "question": "两个线程各执行一万次 volatile int count 的 count++，主线程等待两者结束后读数却小于两万。请举例解释，并分别为严格递增编号和高并发统计选一个方案。",
+      "knowledgeIds": [
+        "kb-java-atomic"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "区分内存可见性与原子性",
+          "weight": 25,
+          "keywords": [
+            "可见性",
+            "原子性",
+            "happens-before"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "给出读改写交错实例",
+          "weight": 30,
+          "keywords": [
+            "同时读",
+            "读改写",
+            "写回",
+            "覆盖"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "为单进程严格递增编号选择原子操作",
+          "weight": 25,
+          "keywords": [
+            "AtomicInteger",
+            "incrementAndGet",
+            "加锁",
+            "synchronized"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明高并发累加的读取限制",
+          "weight": 20,
+          "keywords": [
+            "LongAdder",
+            "快照",
+            "分散",
+            "竞争"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "假设计数器是 7，两个线程都在对方写回前读到 7，最后可能是多少？",
+        "deep": "如果要同时检查库存上限和增加计数，分别使用两个原子变量会有何问题？",
+        "wrong": "每次读取都能看到最新写入，能防止两个线程在第一次写入前读到同一个值吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "volatile 提供可见性，但 count++ 的读改写整体没有原子性。两个线程可以同时读到 7，各自算出 8 并写回，后写覆盖前写。单进程、数值范围内要取得严格递增编号，可以用 AtomicInteger.incrementAndGet。高并发统计可以用 LongAdder 分散写竞争，但并发更新时 sum() 不是原子快照，不能直接用来发号。",
+        "shallow": "多个线程读写时会有竞争，我会用 synchronized 给自增操作加锁。",
+        "wrong": "volatile 能让自增变成原子操作，计数不足一定是主线程没等完。"
+      },
+      "misconceptions": [
+        "把可见性等同于复合操作的原子性。",
+        "使用 LongAdder.sum() 为并发请求分配唯一序号。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-java-hr-01",
+      "stage": "综合行为与协作",
+      "type": "行为面试题",
+      "difficulty": 2,
+      "title": "后端服务拆分评审中的分歧",
+      "question": "团队对服务拆分或数据存储有分歧时，你怎样推动决定并承担上线风险？",
+      "knowledgeIds": [
+        "kb-java-star"
+      ],
+      "competencyId": "system-design",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "明确约束",
+          "weight": 20,
+          "keywords": [
+            "接口",
+            "订单",
+            "风险"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "复述分歧",
+          "weight": 30,
+          "keywords": [
+            "分歧",
+            "维护",
+            "成本"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "设计验证",
+          "weight": 30,
+          "keywords": [
+            "压测",
+            "演练",
+            "超时"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "落地共识",
+          "weight": 20,
+          "keywords": [
+            "回滚",
+            "复盘",
+            "监控"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "对方最担心什么？",
+        "deep": "如果压测推翻了你的观点，你会怎样推进？",
+        "wrong": "由谁判断上线后需要回滚？"
+      },
+      "sampleAnswers": {
+        "excellent": "订单接口改造时我负责评审。大家对拆分有分歧，一方要独立扩容，另一方担心一致性和维护成本。我安排压测和下游超时演练，发现瓶颈在报表读取。我们只拆读服务，明确监控和回滚条件，上线后复盘确认写入延迟保持稳定。",
+        "shallow": "大家开会讨论，最终按时上线。",
+        "wrong": "我资历更深，直接要求大家照做。"
+      },
+      "misconceptions": [
+        "把职级当作决策依据。",
+        "只说团队结果，遗漏个人行动。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-java-map-collision",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "phase": "early",
+      "title": "HashMap 哈希冲突时，商品价格会被覆盖吗？",
+      "question": "商品价格表用 HashMap<ProductKey, Integer> 保存。两个不同的 ProductKey 对象返回相同的 hashCode，先后写入价格 99 和 129。仅凭这些信息，能确定第一个价格会被覆盖吗？你还想看哪段代码？",
+      "knowledgeIds": ["kb-java-map-collision"],
+      "competencyId": "java-core",
+      "rubric": [
+        {"id": "r1", "label": "区分哈希冲突与键相等", "weight": 30, "keywords": ["哈希冲突", "哈希碰撞", "不能确定", "不一定相等"]},
+        {"id": "r2", "label": "检查键的相等规则和哈希约定", "weight": 25, "keywords": ["equals", "相等的键", "重写", "相同的哈希值"]},
+        {"id": "r3", "label": "说明键相等时替换原值的结果", "weight": 20, "keywords": ["替换", "更新旧值", "只剩一条", "一条映射"]},
+        {"id": "r4", "label": "解释不相等的键如何在同一桶共存", "weight": 25, "keywords": ["同一个桶", "同一桶", "共存", "两条映射", "保留两条"]}
+      ],
+      "followUps": {
+        "shallow": "如果两个对象的商品编号都是 42，equals 也只比较编号，写完后 size 是多少？用第一个对象读到什么价格？",
+        "deep": "如果所有商品键的 hashCode 都固定返回 7，但 equals 正确比较编号，数据还对吗？商品数增长后，哪部分开销会变大？",
+        "wrong": "假设这两个键的 equals 返回 false。若仅凭哈希值就替换，之后还能分别查到两件商品的价格吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "不能确定。我会先看 ProductKey 是否重写了 equals 和 hashCode。相等的键必须有相同的哈希值，反过来不成立。比如按商品编号判断相等，编号不同只发生哈希冲突，两条映射在同一个桶里共存，分别读到 99 和 129。若编号相同且 equals 为真，第二次写入替换旧价格，最终只有一条映射，用第一个键也能读到 129。",
+        "shallow": "不能确定，哈希冲突时还要看 equals，我不确定最后会存几条。",
+        "wrong": "只要两个商品的 hashCode 相同，后写的 129 就一定会覆盖 99。"
+      },
+      "misconceptions": ["两个不同的对象一定是两个不同的键。", "哈希值相同就说明两个键相等。", "发生哈希冲突就一定会转成红黑树。"]
+    },
     {
       "id": "q-java-db-01",
       "stage": "核心技术原理",
@@ -452,87 +1106,6 @@
       "phase": "early"
     },
     {
-      "id": "q-java-cache-02",
-      "stage": "场景与高并发设计",
-      "type": "场景应用题",
-      "difficulty": 4,
-      "title": "高并发下 Redis 缓存与 MySQL 数据不一致怎么解决？",
-      "question": "假设在秒杀或高频读写业务中，同时使用了 Redis 缓存和 MySQL 数据库。当数据发生更新时，你会采用什么策略保证缓存与数据库的一致性？为什么？",
-      "knowledgeIds": [
-        "kb-redis-consistency"
-      ],
-      "competencyId": "database",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "提出 Cache-Aside（先更新库再删除缓存）",
-          "weight": 30,
-          "keywords": [
-            "先更新",
-            "删缓存",
-            "删除缓存",
-            "Cache Aside",
-            "旁路"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "解释为何删除优于更新缓存",
-          "weight": 25,
-          "keywords": [
-            "覆盖",
-            "懒加载",
-            "无效",
-            "并发写",
-            "计算"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "考虑删缓存失败与最终一致兜底（TTL / Binlog / MQ）",
-          "weight": 25,
-          "keywords": [
-            "TTL",
-            "过期",
-            "Canal",
-            "binlog",
-            "MQ",
-            "消息队列",
-            "重试",
-            "延迟双删"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "说明强一致与吞吐量的工程权衡",
-          "weight": 20,
-          "keywords": [
-            "最终一致",
-            "强一致",
-            "锁",
-            "权衡",
-            "吞吐",
-            "并发"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "如果“先更新数据库，再删除缓存”这一步中，删除缓存因为网络抖动失败了，导致缓存里一直留着旧数据，你会怎么兜底？",
-        "deep": "很好，你提到了 Binlog 异步重试。那如果业务要求“写完立刻读必须强一致”，比如账户余额扣减，此时缓存策略应该怎么调整？",
-        "wrong": "如果先更新缓存再更新数据库，或者直接双写更新缓存，两个并发写请求乱序到达时很容易把旧值写进缓存。你可以再思考下“删除缓存”和“更新缓存”的区别。"
-      },
-      "sampleAnswers": {
-        "excellent": "常规高并发场景我会采用 Cache-Aside 策略，即先更新 MySQL，再删除 Redis 缓存。选择删除而非更新，一是因为懒加载避免冷数据无效计算，二是降低并发写乱序覆盖脏数据的概率。针对删缓存可能失败或极小概率读写并发不一致的问题，我会加上合理的 TTL 兜底，并引入 Canal 监听 MySQL Binlog 投递到 MQ 进行异步重试删除，保障最终一致性；若是资金类强一致场景，则会直接走库或加分布式读写锁，以吞吐换强一致。",
-        "shallow": "一般是用先更新数据库，再删除缓存的方法，或者给缓存设置一个过期时间，过期了就会重新从数据库查。",
-        "wrong": "直接每次修改数据时同时更新数据库和更新 Redis 缓存就行，只要写在一个方法里就不会出现数据不一致。"
-      },
-      "misconceptions": [
-        "认为同一个方法内的数据库和缓存写入具有跨系统原子性。",
-        "认为过期时间能保证写后立即读到新值。"
-      ],
-      "phase": "late"
-    },
-    {
       "id": "q-java-conc-03",
       "stage": "核心技术原理",
       "type": "技术原理题",
@@ -611,153 +1184,6 @@
       "phase": "mid"
     },
     {
-      "id": "q-java-gc-04",
-      "stage": "核心技术原理",
-      "type": "场景应用题",
-      "difficulty": 4,
-      "title": "如何判断 JVM 频繁 GC 是否由内存泄漏引起？",
-      "question": "一个使用 G1 的 Java 服务在流量稳定时出现频繁 GC，接口 P99 升高。你会如何区分短命对象分配过快和长期对象滞留，并验证判断？",
-      "knowledgeIds": [
-        "kb-jvm-gc"
-      ],
-      "competencyId": "java-core",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "解释可达性及强引用导致的对象滞留",
-          "weight": 25,
-          "keywords": [
-            "GC Roots",
-            "可达",
-            "强引用",
-            "引用链"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "对齐 GC 日志与请求延迟",
-          "weight": 20,
-          "keywords": [
-            "停顿",
-            "GC 日志",
-            "P99",
-            "时间线"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "比较分配速率与回收后存活量",
-          "weight": 30,
-          "keywords": [
-            "分配速率",
-            "回收后",
-            "老年代",
-            "存活量"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "定位持有者并验证改动",
-          "weight": 25,
-          "keywords": [
-            "JFR",
-            "堆快照",
-            "支配树",
-            "压测",
-            "复测"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "对象已不用但仍在静态集合里，GC 会回收它吗？",
-        "deep": "只观察一轮 Young GC 后的老年代占用会有什么偏差？",
-        "wrong": "如果每次回收后堆都回到稳定基线，为什么仍可能频繁 GC？"
-      },
-      "sampleAnswers": {
-        "excellent": "我先对齐 GC 日志里的停顿时间与 P99 峰值，确认两者是否相关。若分配速率高但多轮可比回收后的存活量稳定，就用 JFR 查分配热点。若老年代在多轮混合回收后仍持续增长，我会在可控环境对比堆快照，通过支配树查大对象到 GC Roots 的强引用链。比如缓存未淘汰就会保留可达对象。修复后用相同负载复测存活量和停顿分位数。",
-        "shallow": "我会检查堆内存曲线和 GC 日志，看是否有大对象长时间占用内存。",
-        "wrong": "频繁 GC 就能确定发生了内存泄漏，把堆调大就可以解决。"
-      },
-      "misconceptions": [
-        "只看 GC 次数就断定泄漏。",
-        "把一次年轻代回收后的老年代占用当成全部存活对象大小。"
-      ],
-      "phase": "mid"
-    },
-    {
-      "id": "q-java-ioc-05",
-      "stage": "框架深度原理",
-      "type": "技术原理题",
-      "difficulty": 2,
-      "title": "Spring IoC 如何为同一个接口选择实现？",
-      "question": "订单服务依赖通知接口，容器中同时注册了短信和邮件两个实现。如何让服务使用邮件实现，并在单元测试中替换它？这体现了怎样的控制反转？",
-      "knowledgeIds": [
-        "kb-spring-ioc"
-      ],
-      "competencyId": "spring",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "说明 IoC 的依赖创建与装配职责",
-          "weight": 25,
-          "keywords": [
-            "容器",
-            "IoC",
-            "创建",
-            "装配"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "使用接口与构造器注入",
-          "weight": 25,
-          "keywords": [
-            "构造器",
-            "构造函数",
-            "接口",
-            "注入"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "解决多个候选 Bean 的歧义",
-          "weight": 30,
-          "keywords": [
-            "@Qualifier",
-            "@Primary",
-            "限定符",
-            "候选"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "展示脱离容器的单元测试",
-          "weight": 20,
-          "keywords": [
-            "替身",
-            "Mock",
-            "单元测试",
-            "手动传入"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "如果订单服务直接 new 邮件实现，测试时换成记录调用的实现要改哪里？",
-        "deep": "另一个服务默认需要短信时，@Primary 和局部 @Qualifier 怎么搭配？",
-        "wrong": "如果两个实现都注册成 Bean，又没有任何限定信息，容器怎样确定唯一候选？"
-      },
-      "sampleAnswers": {
-        "excellent": "由 Spring 容器创建和装配 Bean，订单服务只声明通知接口这一依赖。通过构造器注入，在参数上标注 @Qualifier(\"email\")，让它与邮件实现的限定符匹配。如果多数调用都需要邮件，也可设置一个 @Primary 默认候选。单元测试里直接构造订单服务，传入记录调用的替身并断言收件人和内容，无需启动容器。",
-        "shallow": "把两个实现都交给 Spring 管理，再注入邮件服务。",
-        "wrong": "只要写了 @Autowired，Spring 就知道订单应该用邮件发送，不需要区分两个实现。"
-      },
-      "misconceptions": [
-        "把依赖注入等同于字段上的 @Autowired 注解。",
-        "认为同一接口的多个 Bean 会自动按业务语义选出唯一实现。"
-      ],
-      "phase": "early"
-    },
-    {
       "id": "q-java-aop-06",
       "stage": "框架深度原理",
       "type": "场景应用题",
@@ -828,151 +1254,6 @@
         "认为切换成类代理就能自动拦截所有内部自调用。"
       ],
       "phase": "mid"
-    },
-    {
-      "id": "q-java-atomic-07",
-      "stage": "核心技术原理",
-      "type": "技术原理题",
-      "difficulty": 2,
-      "title": "volatile 计数器为什么仍会丢失更新？",
-      "question": "两个线程各执行一万次 volatile int count 的 count++，主线程等待两者结束后读数却小于两万。请举例解释，并分别为严格递增编号和高并发统计选一个方案。",
-      "knowledgeIds": [
-        "kb-java-atomic"
-      ],
-      "competencyId": "java-core",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "区分内存可见性与原子性",
-          "weight": 25,
-          "keywords": [
-            "可见性",
-            "原子性",
-            "happens-before"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "给出读改写交错实例",
-          "weight": 30,
-          "keywords": [
-            "同时读",
-            "读改写",
-            "写回",
-            "覆盖"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "为单进程严格递增编号选择原子操作",
-          "weight": 25,
-          "keywords": [
-            "AtomicInteger",
-            "incrementAndGet",
-            "加锁",
-            "synchronized"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "说明高并发累加的读取限制",
-          "weight": 20,
-          "keywords": [
-            "LongAdder",
-            "快照",
-            "分散",
-            "竞争"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "假设计数器是 7，两个线程都在对方写回前读到 7，最后可能是多少？",
-        "deep": "如果要同时检查库存上限和增加计数，分别使用两个原子变量会有何问题？",
-        "wrong": "每次读取都能看到最新写入，能防止两个线程在第一次写入前读到同一个值吗？"
-      },
-      "sampleAnswers": {
-        "excellent": "volatile 提供可见性，但 count++ 的读改写整体没有原子性。两个线程可以同时读到 7，各自算出 8 并写回，后写覆盖前写。单进程、数值范围内要取得严格递增编号，可以用 AtomicInteger.incrementAndGet。高并发统计可以用 LongAdder 分散写竞争，但并发更新时 sum() 不是原子快照，不能直接用来发号。",
-        "shallow": "多个线程读写时会有竞争，我会用 synchronized 给自增操作加锁。",
-        "wrong": "volatile 能让自增变成原子操作，计数不足一定是主线程没等完。"
-      },
-      "misconceptions": [
-        "把可见性等同于复合操作的原子性。",
-        "使用 LongAdder.sum() 为并发请求分配唯一序号。"
-      ],
-      "phase": "early"
-    },
-    {
-      "id": "q-java-idem-08",
-      "stage": "场景与高并发设计",
-      "type": "场景应用题",
-      "difficulty": 4,
-      "title": "订单创建超时后，如何让重试避免重复下单？",
-      "question": "提交订单的 POST 请求超时，客户端自动重试，用户还可能再次点击提交。假设订单写入单个 MySQL 实例，你会如何设计协议和存储，让相同请求只创建一张订单？",
-      "knowledgeIds": [
-        "kb-order-idempotency"
-      ],
-      "competencyId": "system-design",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "说明超时歧义与客户端重试协议",
-          "weight": 25,
-          "keywords": [
-            "超时",
-            "幂等键",
-            "复用",
-            "同一个键"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "用数据库唯一约束裁决并发",
-          "weight": 30,
-          "keywords": [
-            "唯一约束",
-            "唯一索引",
-            "冲突",
-            "并发"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "保持订单和幂等记录的一致性",
-          "weight": 25,
-          "keywords": [
-            "事务",
-            "回滚",
-            "原子"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "处理结果重放和参数冲突",
-          "weight": 20,
-          "keywords": [
-            "请求摘要",
-            "参数",
-            "已有订单",
-            "返回原",
-            "查询"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "为什么客户端每次重试都生成新的请求编号不能消除重复订单？",
-        "deep": "如果创建订单后还要异步发送通知，数据库提交后服务立即宕机怎么办？",
-        "wrong": "两个请求同时查询都没看到订单，接下来如何保证只有一个插入成功？"
-      },
-      "sampleAnswers": {
-        "excellent": "超时可能发生在数据库提交之后。客户端为一次下单生成幂等键，重试或重复点击时复用。服务端对用户和幂等键建立联合唯一索引，把请求摘要、结果编号与订单放入同一事务。并发请求发生唯一键冲突时先结束失败事务，再查询已提交记录。同键相同参数返回已有订单，不同参数明确报冲突。若事务回滚，可以使用原键再次尝试。",
-        "shallow": "可以给每次操作加一个请求编号，再查数据库里有没有对应的订单。",
-        "wrong": "在前端禁用按钮，并在插入前先查一次数据库，就能保证重试和并发都不会重复。"
-      },
-      "misconceptions": [
-        "认为请求超时就意味着订单事务已回滚。",
-        "认为普通的先查询后插入可以排除并发竞态。"
-      ],
-      "phase": "late"
     },
     {
       "id": "q-java-https-01",
@@ -1114,6 +1395,339 @@
       "phase": "mid"
     },
     {
+      "id": "q-java-map-mutable-key",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "phase": "mid",
+      "title": "商品改名后，为什么用原对象也查不到 HashMap 记录？",
+      "question": "单线程测试里，我把一个 Product 对象作为 HashMap 的键，值是非空的库存数。商品名称参与 equals 和 hashCode。改名后用原对象查询，get 返回 null，size 仍是 1。你会怎样验证原因？如果业务允许随时改名，你会怎么改设计？",
+      "knowledgeIds": ["kb-java-map-mutable-key"],
+      "competencyId": "java-core",
+      "rubric": [
+        {"id": "r1", "label": "识别参与相等比较的键字段发生变化", "weight": 20, "keywords": ["可变键", "可变对象", "商品名称", "参与哈希", "参与计算"]},
+        {"id": "r2", "label": "解释写入时的哈希与查询时的哈希为何可能不匹配", "weight": 30, "keywords": ["旧哈希", "原来的哈希", "新哈希", "重新计算", "原来的桶"]},
+        {"id": "r3", "label": "用可复现的对照验证区分查找失败和记录被删", "weight": 25, "keywords": ["改名前后", "对比哈希", "entrySet", "containsKey", "对照实验"]},
+        {"id": "r4", "label": "用稳定的键或安全的换键流程修复", "weight": 25, "keywords": ["商品ID", "商品编号", "不可变键", "稳定标识", "修改前移除", "重新插入"]}
+      ],
+      "followUps": {
+        "shallow": "你说数据应该还在。如果只能再写两行调试代码，你会打印什么来验证？",
+        "deep": "如果两个名称碰巧算出相同的 hashCode，这次测试又能查到了。你会怎样解释？能据此认定设计没问题吗？",
+        "wrong": "这里只有一个线程，size 也没变。如果遍历 entrySet 能看到那件商品，为什么按键查找却失败了？"
+      },
+      "sampleAnswers": {
+        "excellent": "我会先做对照实验，记录改名前后的 hashCode 和 containsKey，再遍历 entrySet 确认库存还在。因为商品名称参与哈希，Product 是可变键。HashMap 节点保存旧哈希，查询时重新计算新哈希，如果不匹配，即使用同一个对象也可能找不到。并非每次改名都必然失败。最后我会用唯一的商品 ID 作不可变键，把名称和库存放在值里。",
+        "shallow": "应该是商品名称变化影响了 hashCode。我会打印改名前后的值，再考虑用商品编号当键。",
+        "wrong": "传进去的还是原来的对象，肯定能查到。现在返回 null 说明库存记录被删除了。"
+      },
+      "misconceptions": ["只要对象地址没变就一定能查到。", "修改键的任意字段都会导致查询失败。", "改用 ConcurrentHashMap 就能解决可变键问题。"]
+    },
+    {
+      "id": "q-java-iterator-remove",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "phase": "mid",
+      "title": "单线程用增强 for 删除失效商品，为什么有时漏删、有时抛异常？",
+      "question": "单线程清理购物车里的失效商品。items 是可修改的 ArrayList。下面的代码有时抛 ConcurrentModificationException，有时没抛异常却漏删。为什么？你会怎样改，怎样验证？\nfor (Item item : items) {\n    if (item.expired()) items.remove(item);\n}",
+      "knowledgeIds": [
+        "kb-java-iterator-remove"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明增强 for 背后的迭代过程",
+          "weight": 25,
+          "keywords": [
+            "迭代器",
+            "Iterator",
+            "next()",
+            "预期修改次数"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释直接修改与异常并不必出现",
+          "weight": 25,
+          "keywords": [
+            "结构性修改",
+            "修改次数",
+            "提前结束",
+            "跳过",
+            "漏删"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "使用安全的删除或筛选方式",
+          "weight": 30,
+          "keywords": [
+            "removeIf",
+            "Item::expired",
+            "it.remove()",
+            "迭代器删除",
+            "过滤生成",
+            "倒序删除"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "设计能暴露漏删的边界用例",
+          "weight": 20,
+          "keywords": [
+            "连续",
+            "空列表",
+            "全部失效",
+            "剩余顺序",
+            "全部有效"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果两个相邻商品都失效，删掉前一个以后，后一个的位置怎么变？",
+        "deep": "如果购物车还要保留原始列表供撤销操作，你会怎么改？返回的新列表会复制商品对象吗？",
+        "wrong": "假设整个程序只有主线程，增强 for 背后的迭代器能知道你直接调用了列表的 remove 吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "首先，增强 for 通过迭代器读取，直接删除会造成结构性修改。下一次 next() 可能发现修改次数不符，但如果循环提前结束，就可能漏删而没有异常。其次，我会用 items.removeIf(Item::expired) 统一删除。最后测试空列表、连续两件失效、全部失效和全部有效，断言有效商品的剩余顺序也正确。",
+        "shallow": "增强 for 用了迭代器，列表被修改后会出问题，我会用 removeIf。",
+        "wrong": "这种异常只可能是多个线程同时删除导致的。"
+      },
+      "misconceptions": [
+        "没抛异常就说明所有失效商品都删干净了。",
+        "捕获异常后直接退出循环就能保证删除正确。"
+      ]
+    },
+    {
+      "id": "q-java-cache-02",
+      "stage": "场景与高并发设计",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "高并发下 Redis 缓存与 MySQL 数据不一致怎么解决？",
+      "question": "假设在秒杀或高频读写业务中，同时使用了 Redis 缓存和 MySQL 数据库。当数据发生更新时，你会采用什么策略保证缓存与数据库的一致性？为什么？",
+      "knowledgeIds": [
+        "kb-redis-consistency"
+      ],
+      "competencyId": "database",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "提出 Cache-Aside（先更新库再删除缓存）",
+          "weight": 30,
+          "keywords": [
+            "先更新",
+            "删缓存",
+            "删除缓存",
+            "Cache Aside",
+            "旁路"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "解释为何删除优于更新缓存",
+          "weight": 25,
+          "keywords": [
+            "覆盖",
+            "懒加载",
+            "无效",
+            "并发写",
+            "计算"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "考虑删缓存失败与最终一致兜底（TTL / Binlog / MQ）",
+          "weight": 25,
+          "keywords": [
+            "TTL",
+            "过期",
+            "Canal",
+            "binlog",
+            "MQ",
+            "消息队列",
+            "重试",
+            "延迟双删"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明强一致与吞吐量的工程权衡",
+          "weight": 20,
+          "keywords": [
+            "最终一致",
+            "强一致",
+            "锁",
+            "权衡",
+            "吞吐",
+            "并发"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果“先更新数据库，再删除缓存”这一步中，删除缓存因为网络抖动失败了，导致缓存里一直留着旧数据，你会怎么兜底？",
+        "deep": "很好，你提到了 Binlog 异步重试。那如果业务要求“写完立刻读必须强一致”，比如账户余额扣减，此时缓存策略应该怎么调整？",
+        "wrong": "如果先更新缓存再更新数据库，或者直接双写更新缓存，两个并发写请求乱序到达时很容易把旧值写进缓存。你可以再思考下“删除缓存”和“更新缓存”的区别。"
+      },
+      "sampleAnswers": {
+        "excellent": "常规高并发场景我会采用 Cache-Aside 策略，即先更新 MySQL，再删除 Redis 缓存。选择删除而非更新，一是因为懒加载避免冷数据无效计算，二是降低并发写乱序覆盖脏数据的概率。针对删缓存可能失败或极小概率读写并发不一致的问题，我会加上合理的 TTL 兜底，并引入 Canal 监听 MySQL Binlog 投递到 MQ 进行异步重试删除，保障最终一致性；若是资金类强一致场景，则会直接走库或加分布式读写锁，以吞吐换强一致。",
+        "shallow": "一般是用先更新数据库，再删除缓存的方法，或者给缓存设置一个过期时间，过期了就会重新从数据库查。",
+        "wrong": "直接每次修改数据时同时更新数据库和更新 Redis 缓存就行，只要写在一个方法里就不会出现数据不一致。"
+      },
+      "misconceptions": [
+        "认为同一个方法内的数据库和缓存写入具有跨系统原子性。",
+        "认为过期时间能保证写后立即读到新值。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-java-gc-04",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "如何判断 JVM 频繁 GC 是否由内存泄漏引起？",
+      "question": "一个使用 G1 的 Java 服务在流量稳定时出现频繁 GC，接口 P99 升高。你会如何区分短命对象分配过快和长期对象滞留，并验证判断？",
+      "knowledgeIds": [
+        "kb-jvm-gc"
+      ],
+      "competencyId": "java-core",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "解释可达性及强引用导致的对象滞留",
+          "weight": 25,
+          "keywords": [
+            "GC Roots",
+            "可达",
+            "强引用",
+            "引用链"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "对齐 GC 日志与请求延迟",
+          "weight": 20,
+          "keywords": [
+            "停顿",
+            "GC 日志",
+            "P99",
+            "时间线"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "比较分配速率与回收后存活量",
+          "weight": 30,
+          "keywords": [
+            "分配速率",
+            "回收后",
+            "老年代",
+            "存活量"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "定位持有者并验证改动",
+          "weight": 25,
+          "keywords": [
+            "JFR",
+            "堆快照",
+            "支配树",
+            "压测",
+            "复测"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "对象已不用但仍在静态集合里，GC 会回收它吗？",
+        "deep": "只观察一轮 Young GC 后的老年代占用会有什么偏差？",
+        "wrong": "如果每次回收后堆都回到稳定基线，为什么仍可能频繁 GC？"
+      },
+      "sampleAnswers": {
+        "excellent": "我先对齐 GC 日志里的停顿时间与 P99 峰值，确认两者是否相关。若分配速率高但多轮可比回收后的存活量稳定，就用 JFR 查分配热点。若老年代在多轮混合回收后仍持续增长，我会在可控环境对比堆快照，通过支配树查大对象到 GC Roots 的强引用链。比如缓存未淘汰就会保留可达对象。修复后用相同负载复测存活量和停顿分位数。",
+        "shallow": "我会检查堆内存曲线和 GC 日志，看是否有大对象长时间占用内存。",
+        "wrong": "频繁 GC 就能确定发生了内存泄漏，把堆调大就可以解决。"
+      },
+      "misconceptions": [
+        "只看 GC 次数就断定泄漏。",
+        "把一次年轻代回收后的老年代占用当成全部存活对象大小。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-java-idem-08",
+      "stage": "场景与高并发设计",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "订单创建超时后，如何让重试避免重复下单？",
+      "question": "提交订单的 POST 请求超时，客户端自动重试，用户还可能再次点击提交。假设订单写入单个 MySQL 实例，你会如何设计协议和存储，让相同请求只创建一张订单？",
+      "knowledgeIds": [
+        "kb-order-idempotency"
+      ],
+      "competencyId": "system-design",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明超时歧义与客户端重试协议",
+          "weight": 25,
+          "keywords": [
+            "超时",
+            "幂等键",
+            "复用",
+            "同一个键"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "用数据库唯一约束裁决并发",
+          "weight": 30,
+          "keywords": [
+            "唯一约束",
+            "唯一索引",
+            "冲突",
+            "并发"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "保持订单和幂等记录的一致性",
+          "weight": 25,
+          "keywords": [
+            "事务",
+            "回滚",
+            "原子"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "处理结果重放和参数冲突",
+          "weight": 20,
+          "keywords": [
+            "请求摘要",
+            "参数",
+            "已有订单",
+            "返回原",
+            "查询"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "为什么客户端每次重试都生成新的请求编号不能消除重复订单？",
+        "deep": "如果创建订单后还要异步发送通知，数据库提交后服务立即宕机怎么办？",
+        "wrong": "两个请求同时查询都没看到订单，接下来如何保证只有一个插入成功？"
+      },
+      "sampleAnswers": {
+        "excellent": "超时可能发生在数据库提交之后。客户端为一次下单生成幂等键，重试或重复点击时复用。服务端对用户和幂等键建立联合唯一索引，把请求摘要、结果编号与订单放入同一事务。并发请求发生唯一键冲突时先结束失败事务，再查询已提交记录。同键相同参数返回已有订单，不同参数明确报冲突。若事务回滚，可以使用原键再次尝试。",
+        "shallow": "可以给每次操作加一个请求编号，再查数据库里有没有对应的订单。",
+        "wrong": "在前端禁用按钮，并在插入前先查一次数据库，就能保证重试和并发都不会重复。"
+      },
+      "misconceptions": [
+        "认为请求超时就意味着订单事务已回滚。",
+        "认为普通的先查询后插入可以排除并发竞态。"
+      ],
+      "phase": "late"
+    },
+    {
       "id": "q-java-proj-01",
       "stage": "项目经历深挖",
       "type": "项目深挖题",
@@ -1186,73 +1800,113 @@
       "phase": "late"
     },
     {
-      "id": "q-java-hr-01",
-      "stage": "综合行为与协作",
-      "type": "行为面试题",
-      "difficulty": 2,
-      "title": "后端服务拆分评审中的分歧",
-      "question": "团队对服务拆分或数据存储有分歧时，你怎样推动决定并承担上线风险？",
+      "id": "q-java-map-counter",
+      "stage": "场景与高并发设计",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "phase": "late",
+      "title": "ConcurrentHashMap 统计商品浏览量，为什么一万次只记了八千六？",
+      "question": "单个 JVM 内用 ConcurrentHashMap<String, Integer> 统计浏览量。同一商品从 0 开始，一万次请求都成功执行完，没有删除或重置，最后却只读到 8600。代码如下。请用两个线程的执行顺序解释，再给出修复和验证方案。\nInteger count = map.get(productId);\nmap.put(productId, count + 1);",
+      "knowledgeIds": ["kb-java-map-counter"],
+      "competencyId": "java-core",
+      "rubric": [
+        {"id": "r1", "label": "区分单次操作安全与复合更新的原子性", "weight": 25, "keywords": ["读改写", "复合操作", "不是原子", "不具备原子性", "整体不原子"]},
+        {"id": "r2", "label": "用线程交错说明同一个旧值导致丢失更新", "weight": 25, "keywords": ["都读到", "同时读", "覆盖", "都写入", "丢失更新"]},
+        {"id": "r3", "label": "提供对同一键有效的原子累加或同步方案", "weight": 30, "keywords": ["merge", "Integer::sum", "compute(", "AtomicLong", "LongAdder", "同一把锁", "原子累加"]},
+        {"id": "r4", "label": "控制初值和并发条件，全部结束后核对总数", "weight": 20, "keywords": ["初值", "清零", "并发压测", "全部完成", "全部结束", "CountDownLatch", "断言"]}
+      ],
+      "followUps": {
+        "shallow": "假设两个线程开始时计数是 7，请按时间顺序说出每次 get 和 put 的值，最后会是多少？",
+        "deep": "如果接口要返回这一次递增后的精确值，而统计看板只关心高并发下的累计趋势，你会分别选 AtomicLong 还是 LongAdder？为什么？",
+        "wrong": "假设每次 get 和 put 本身都执行正确。线程甲读完还没写回时，线程乙能不能也先读到同一个值？"
+      },
+      "sampleAnswers": {
+        "excellent": "首先，get 和 put 各自线程安全，但这段读改写是复合操作，整体不是原子的。例如甲乙都读到 7，甲写入 8，乙也写入 8，后一次覆盖前一次，出现丢失更新。可以改成 map.merge(productId, 1, Integer::sum)，对同一键原子累加，首次写入也能处理。最后我会固定初值为 0，做同一商品的并发压测，等待任务全部完成并检查成功次数，再断言计数为 10000，重复多轮。",
+        "shallow": "可能是并发时发生了覆盖，读改写不是原子的。我会尝试用 merge 更新浏览量。",
+        "wrong": "ConcurrentHashMap 已经保证线程安全，get 和 put 连起来也不会丢计数，只能是请求没有到达。"
+      },
+      "misconceptions": ["只要使用线程安全的集合，所有复合操作就都是原子的。", "把 get 改成 getOrDefault 就可以防止并发丢失更新。", "LongAdder 的 sum 在并发更新时一定返回原子快照。"]
+    },
+    {
+      "id": "q-java-ranking-snapshot",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 5,
+      "phase": "late",
+      "title": "从单机计数到三实例商品热榜，怎样查清排名偏差？",
+      "question": "请结合你做过的统计功能，或用这个案例推演。商品服务从一个 JVM 扩到三个实例，每台用 ConcurrentHashMap 和 LongAdder 计数。页面每分钟发布上一分钟的商品热榜，按浏览次数取前十，却与离线对账结果不一致，还存在重复上报和迟到事件。你会先查什么？怎样改造并证明结果可信？",
       "knowledgeIds": [
-        "kb-java-star"
+        "kb-java-ranking-snapshot"
       ],
       "competencyId": "system-design",
+      "isProjectQuestion": true,
       "rubric": [
         {
           "id": "r1",
-          "label": "明确约束",
+          "label": "明确统计窗口、计数单位和迟到策略",
           "weight": 20,
           "keywords": [
-            "接口",
-            "订单",
-            "风险"
+            "事件时间",
+            "左闭右开",
+            "迟到",
+            "截止时间",
+            "分钟窗口"
           ]
         },
         {
           "id": "r2",
-          "label": "复述分歧",
+          "label": "说明跨实例聚合与可靠去重如何配合",
           "weight": 30,
           "keywords": [
-            "分歧",
-            "维护",
-            "成本"
+            "事件ID",
+            "唯一事件",
+            "跨实例",
+            "按商品分区",
+            "唯一约束",
+            "去重记录"
           ]
         },
         {
           "id": "r3",
-          "label": "设计验证",
+          "label": "给出相同窗口的一致发布方式",
           "weight": 30,
           "keywords": [
-            "压测",
-            "演练",
-            "超时"
+            "封窗",
+            "封闭窗口",
+            "不可变版本",
+            "快照",
+            "切换版本",
+            "收齐分区"
           ]
         },
         {
           "id": "r4",
-          "label": "落地共识",
+          "label": "通过故障回放与对账验证",
           "weight": 20,
           "keywords": [
-            "回滚",
-            "复盘",
-            "监控"
+            "重复投递",
+            "重启",
+            "离线对账",
+            "回放",
+            "差异率",
+            "并列"
           ]
         }
       ],
       "followUps": {
-        "shallow": "对方最担心什么？",
-        "deep": "如果压测推翻了你的观点，你会怎样推进？",
-        "wrong": "由谁判断上线后需要回滚？"
+        "shallow": "三个实例各自只上报本机前十，能保证算出全局前十吗？试着构造一个反例。",
+        "deep": "如果允许迟到两分钟，产品却要求整点后五秒内看到上一分钟的榜单，你准备怎样区分初版和最终版？",
+        "wrong": "把每个 LongAdder 换成 AtomicLong 后，读取其中一个实例，能看到另外两台机器收到的浏览事件吗？"
       },
       "sampleAnswers": {
-        "excellent": "订单接口改造时我负责评审。大家对拆分有分歧，一方要独立扩容，另一方担心一致性和维护成本。我安排压测和下游超时演练，发现瓶颈在报表读取。我们只拆读服务，明确监控和回滚条件，上线后复盘确认写入延迟保持稳定。",
-        "shallow": "大家开会讨论，最终按时上线。",
-        "wrong": "我资历更深，直接要求大家照做。"
+        "excellent": "首先对齐口径，按事件时间划分左闭右开的分钟窗口，确认离线是否也包含迟到两分钟内的事件。因为本机计数只覆盖部分流量，我会采样一批事件 ID，核查遗漏和重复。其次，跨实例汇集明细，用事件 ID 唯一约束去重，再按商品分区汇总。逐个读计数器不能保证全表快照。封窗后收齐分区结果，以浏览量降序、商品编号升序排出前十，生成不可变版本并一次切换。最后回放重复投递、跨分钟迟到、重启和并列样本，逐商品做离线对账，监控差异率和发布延迟。",
+        "shallow": "我会把三台机器的计数集中起来，按事件 ID 去重，再和离线对账结果比较。",
+        "wrong": "把所有 LongAdder 换成 AtomicLong 就能保证三台机器的榜单完全一致。"
       },
       "misconceptions": [
-        "把职级当作决策依据。",
-        "只说团队结果，遗漏个人行动。"
-      ],
-      "phase": "late"
+        "把各实例本地前十合起来排序就一定是全局前十。",
+        "遍历线程安全的 Map 一定能得到同一时刻的全表快照。"
+      ]
     }
   ]
 }

@@ -339,7 +339,7 @@ export function Setup(props: ThemeSetupProps) {
       <p className="page-subtitle">
         {coaching
           ? '作答时同步查看表达提示。每轮提交后可根据教练建议修改，确认后再进入下一轮。'
-          : '面试中隐藏评分和提示，结束后统一查看完整评估报告。'}
+          : '先做一分钟自我介绍，再聊技术、项目和团队协作，最后留给你提问。自我介绍和反问不计分，结束后统一查看报告。'}
       </p>
       <div className={coaching ? 'coaching-setup-grid' : undefined}>
         <div className="card setup-options">

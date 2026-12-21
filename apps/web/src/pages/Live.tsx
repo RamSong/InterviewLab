@@ -228,7 +228,10 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const locked = Boolean(busy) || recording
   const dirty = Boolean(answer && answer !== pending)
   const sending = useRef(false)
-  const canFinish = Boolean(history.length || pending)
+  const phase = session.dialogue?.phase
+  const closing = phase === 'closing'
+  const asking = phase === 'questions'
+  const canFinish = Boolean((session.dialogue?.scoredTurns ?? history.length) || pending)
 
   useEffect(() => {
     active.current = true
@@ -260,7 +263,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   async function submit(action: Action, spoken?: string) {
     if (sending.current || busy || (recording && spoken === undefined)) return
     const response = spoken ?? answer
-    if (action === 'answer' && (!response || response.length > 6000 || (!immersive && !dirty))) return
+    if (action === 'answer' && (!response || response.length > 6000 || (!immersive && !dirty && spoken === undefined))) return
     if (action === 'finish' && dirty && !window.confirm('结束后仅评估已提交的回答，未发送的内容将丢失。确定结束吗？')) return
     sending.current = true
     audio.silence()
@@ -317,10 +320,19 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     idle: '点击麦克风开始语音回答', starting: '正在连接麦克风…',
     listening: '正在聆听语音…', processing: '正在识别…',
   }[audio.mic]
-  const progress = `第 ${current.index} / ${current.total} 题`
+  const progress = !phase ? `第 ${current.index} / ${current.total} 题`
+    : phase === 'interview' ? `${current.stage} · ${current.index}/${current.total}`
+    : closing ? '面试收尾' : current.stage + ' · 不计分'
+  const closingActions = <div className="dialogue-actions">
+    {asking && <button type="button" className="btn btn-sm btn-ghost" disabled={locked || dirty}
+      onClick={() => void submit('answer', '暂时没有问题')}>暂时没有问题</button>}
+    {closing && <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void submit('finish')}>
+      {busy ? '正在生成报告…' : '查看面试报告'}<ArrowRight />
+    </button>}
+  </div>
   const reading = audio.speaking ? '停止朗读' : '朗读问题'
   const status = busy === 'finish' ? '正在生成报告…' : busy === 'answer' && coach ? 'AI 教练正在分析你的回答…'
-    : busy ? '面试官正在思考…' : audio.speaking ? '正在提问…' : recording ? micStatus : '正在等待你的回答'
+    : busy ? '面试官正在思考…' : audio.speaking ? '正在播报…' : closing ? '面试已结束' : recording ? micStatus : asking ? '等待你的提问' : '正在等待你的回答'
   const coachStatus = busy === 'answer' ? '正在实时诊断…'
     : busy === 'finish' ? '正在生成报告…' : busy ? '正在确认本轮…'
     : recording ? micStatus : pending && dirty ? `重答编辑中 · ${answer.length} 字`
@@ -340,7 +352,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const draftField = <textarea className={voice ? 'composer-textarea voice-dock-editor' : 'composer-textarea'}
       onFocus={() => setEditingVoice(voice)} onBlur={() => setEditingVoice(false)}
       ref={input} value={draft} aria-label={voice ? '语音转写内容（可修改）' : '我的回答'} readOnly={locked}
-      placeholder={voice ? '可直接修改转写内容…' : pending ? '修改并重新提交本轮回答…' : '输入你的回答…'}
+      placeholder={voice ? '可直接修改转写内容…' : pending ? '修改并重新提交本轮回答…' : asking ? '想了解岗位职责、技术要求或团队协作？' : phase === 'intro' ? '介绍一下你自己和你参与过的项目…' : '输入你的回答…'}
       onKeyDown={event => {
         if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
         event.preventDefault()
@@ -369,7 +381,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
       <div className="composer-send-group">
         <span className="composer-shortcut">Shift + Enter 换行</span>
         <button type="submit" className="btn btn-sm btn-primary live-send" disabled={locked || !dirty || oversized}>
-          <ArrowUp />{busy === 'answer' ? '提交中…' : pending ? '重新评估本轮' : coach ? '发送回答' : '发送'}
+          <ArrowUp />{busy === 'answer' ? '提交中…' : pending ? '重新评估本轮' : coach ? '发送回答' : asking ? '提问' : '发送'}
         </button>
       </div>
     </div>
@@ -410,7 +422,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   </div>
 
   const reviewing = Boolean(pending && !retaking)
-  const narration = audio.speaking ? '面试官正在语音提问…'
+  const narration = closing ? status : audio.speaking ? '面试官正在语音提问…'
     : busy || recording ? status
     : reviewing ? '本轮已评估，可以确认或重新语音作答。'
     : retaking ? '请重新语音作答，提交后会重新评估本轮。'
@@ -436,9 +448,10 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     <span className="pill">{progress} · 沉浸模式</span>
     <div role="status">{narration}</div>
     {waveform}
-    {!settings.asr.enabled && <div role="alert">请返回系统设置，开启语音识别后再使用沉浸模式。</div>}
+    {!closing && !settings.asr.enabled && <div role="alert">请返回系统设置，开启语音识别后再使用沉浸模式。</div>}
     {!settings.tts.enabled && <div role="alert">语音合成已关闭，可直接阅读字幕。</div>}
-    {!reviewing && <div className="immersive-controls">
+    {(asking || closing) && closingActions}
+    {!closing && !reviewing && <div className="immersive-controls">
       {settings.asr.enabled && <button type="button" ref={micButton}
         className={`btn btn-lg live-mic ${recording ? 'btn-danger-outline' : 'btn-primary'}`}
         disabled={micDisabled || audio.mic === 'processing'} onClick={captureAnswer}>
@@ -461,12 +474,12 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
         <span>{current.followUp ? '面试官追问' : '面试官'}</span>
         <p className="immersive-question-text">{current.question}</p>
       </div>
-      <div>
-        <span>我的回答</span>
+      {!closing && <div>
+        <span>{asking ? '我的提问' : '我的回答'}</span>
         <p className={`immersive-answer-text ${liveCaption ? '' : 'is-empty'}`}>
           {liveCaption || (recording ? '正在转写你的语音…' : '开始作答后，这里会显示语音转写。')}
         </p>
-      </div>
+      </div>}
     </div>
   </div>
 
@@ -478,7 +491,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
       <h1>{meta.positions[config.positionId]?.shortName} · {coach ? '实时指导' : '完整模拟'}</h1>
       <Timer startedAt={session.startedAt} />
       <button disabled={locked || !canFinish} className="btn btn-sm btn-danger-outline" onClick={() => void submit('finish')}
-        title={canFinish ? '结束并生成评估报告' : '提交至少一轮回答后可生成报告'}>结束</button>
+        title={canFinish ? '结束并生成评估报告' : '提交至少一轮回答后可生成报告'}>{closing ? '查看报告' : '结束'}</button>
     </header>
     {error && <div className="live-error" role="alert">{error}
       <button className="btn btn-sm btn-ghost" aria-label="关闭提示" onClick={() => setError('')}><X /></button>
@@ -505,7 +518,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
         <div className={coach ? 'live-log coach-left-body' : 'live-log editorial-transcript'} ref={transcript} role="log" aria-label="问答记录" tabIndex={0}>
           {history.map((turn, i) => <Fragment key={i}>
             <Turn label="面试官" text={turn.question} />
-            <Turn user label="我的回答" text={turn.answer} />
+            <Turn user label={closing && i === history.length - 1 ? '我的提问' : '我的回答'} text={turn.answer} />
           </Fragment>)}
           <div className="turn-block" key={history.length} ref={question}>
             <div className="turn-speaker"><MessageSquare />{current.followUp ? '面试官追问' : '面试官'}
@@ -524,7 +537,8 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
         </div>
         <div className={coach ? 'coach-composer' : undefined}>
           {coach && !voice && (busy || recording) && <div className="live-status" role="status">{status}</div>}
-          {voice ? voiceDock : editor}
+          {(closing || asking) && closingActions}
+          {!closing && (voice ? voiceDock : editor)}
         </div>
         </>}
       </section>

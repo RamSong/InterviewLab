@@ -24,6 +24,21 @@ HTTP 入口为 `/api/v1`。`GET /api/v1/openapi.json` 提供 OpenAPI 3.1 路由�
 |POST `/speech/asr`|`audioBase64` 和 `format`，支持 wav、pcm，最长 60 秒，编码后最多 3 MiB|
 |POST `/speech/tts`|传 `text`，最多 1800 字符。依次播放返回的 `segments`，`audioBase64` 仅代表第一段。两个语音接口均接受 `settings`|
 
+### 完整模拟面试
+
+网页新建完整模拟时发送 `mode=simulation`、`practice=normal` 和 `flow=full`。省略 flow 的客户端及旧会话继续沿用原流程。实时指导与专项练习不进入以下环节。
+
+| dialogue.phase | 界面与提交行为 |
+| --- | --- |
+| intro | 开场和自我介绍，current.index 为 0。通过 answer 提交，不计分。 |
+| interview | 内置岗位依次考察基础、原理、项目、场景、协作。题库模式的主问题数量不超过岗位可用题数。追问不增加主问题序号。 |
+| questions | 提交一次候选人反问，或提交“暂时没有问题”跳过。 |
+| closing | current.question 展示答复和结束语。调用 finish 生成报告，不再接受 answer。 |
+
+以 status 判断是否已归档。history 含开场和反问的问答，dialogue.scoredTurns 只统计已评价的回答。至少完成一次计分作答后可以提前 finish。开场和反问不写入报告轮次。配置模型时，自我介绍会作为面试背景发送给模型，反问也可能由模型回答。请勿输入敏感资料。
+
+### 作答与评估
+
 `simulation` 提交后自动推进，结束前不返回分析。`coaching` 暂存 `pendingAnswer` 和 `coachAnalysis`，每次修订只保留最新稿及前一次分数。写入必须使用最近获取的版本，409 后重新读取会话。接口返回 `source` 与 `summarySource`，`llm` 表示已校验的模型结果，`rubric` 表示本地规则估分或汇总。
 
 ## 实时语音

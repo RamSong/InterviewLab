@@ -281,387 +281,392 @@
         "显存",
         "合并"
       ]
+    },
+    {
+      "id": "kb-ai-split",
+      "domain": "AI 算法 · 模型评估",
+      "title": "训练集、验证集和测试集",
+      "source": "scikit-learn · Cross-validation: evaluating estimator performance",
+      "version": "监督学习 · 留出法",
+      "keywords": [
+        "图片分类器",
+        "训练集",
+        "验证集",
+        "测试集",
+        "轮次",
+        "挑模型"
+      ],
+      "summary": "用训练数据拟合模型，在验证数据上做选择，留出独立测试数据估计选定方案的泛化表现。",
+      "keyPoints": [
+        "优化器根据训练损失更新参数。验证集可用于选超参数、轮次和早停。",
+        "反复参考测试结果选模型，会把测试信息引入决策，报告的最优成绩容易偏高。",
+        "先固定方案再做最终评测。若测试集已参与大量调参，有条件时使用新的独立留出数据，并披露选择过程。"
+      ]
+    },
+    {
+      "id": "kb-ai-alias",
+      "domain": "AI 算法 · Python 工程",
+      "title": "Python 嵌套列表",
+      "source": "Python 3 FAQ · How do I create a multidimensional list?",
+      "version": "Python 3",
+      "keywords": [
+        "Python",
+        "嵌套列表",
+        "labels",
+        "每行独立",
+        "初始化",
+        "标签",
+        "列表推导式"
+      ],
+      "summary": "列表重复运算重复的是元素引用。同一可变子列表被多处引用时，在一处原地修改会从其他位置看到变化。",
+      "keyPoints": [
+        "三行都变成 [0, 1]，可以用 labels[0] is labels[1] 验证对象身份。",
+        "用 [[0, 0] for _ in range(3)] 在每次迭代中新建子列表。",
+        "只浅拷贝外层仍会共享内部对象。把 labels[0] 整体替换成新列表与修改其内部元素不同。"
+      ]
+    },
+    {
+      "id": "kb-ai-pr",
+      "domain": "AI 算法 · 模型评估",
+      "title": "精确率与召回率",
+      "source": "scikit-learn · precision_score、recall_score、Precision-Recall",
+      "version": "二分类 · 正类口径",
+      "keywords": [
+        "异常检测",
+        "真实异常",
+        "报警",
+        "精确率",
+        "召回率",
+        "阈值",
+        "漏报"
+      ],
+      "summary": "精确率以预测为正的数量为分母，召回率以实际为正的数量为分母。阈值决策应体现漏报、误报成本和处理能力。",
+      "keyPoints": [
+        "TP 为 60，FP 为 40，FN 为 20。精确率 60/100 等于 60%，召回率 60/80 等于 75%。",
+        "若分数越高越异常，在同一批样本上降低判正阈值，召回率不会下降，但可能增加误报。",
+        "在验证集上比较阈值、漏报成本与复核量，不能从这三个数字推算准确率，因为不知道真负例数。"
+      ]
+    },
+    {
+      "id": "kb-ai-step",
+      "domain": "AI 算法 · 深度学习",
+      "title": "梯度下降与学习率",
+      "source": "Google Machine Learning Crash Course · Linear regression: gradient descent",
+      "version": "一维梯度下降",
+      "keywords": [
+        "梯度下降",
+        "学习率",
+        "损失",
+        "新参数",
+        "初始",
+        "梯度方向",
+        "步长"
+      ],
+      "summary": "梯度给出局部上升方向，梯度下降沿反向移动。步长过大会越过极小点，甚至比更新前更远。",
+      "keyPoints": [
+        "导数为 2(w-3)，起点梯度为 -4，更新式 w 新 = 1 + 4η。",
+        "η 为 0.25 得 2，损失从 4 降为 1。η 为 1.5 得 7，损失升到 16。",
+        "该二次函数误差每步乘以 1-2η，固定学习率满足 0<η<1 时从给定初值收敛。该范围不能直接套给其他损失。"
+      ]
+    },
+    {
+      "id": "kb-ai-group",
+      "domain": "AI 算法 · 模型评估",
+      "title": "数据泄漏",
+      "source": "scikit-learn · GroupKFold、Common pitfalls and recommended practices",
+      "version": "分组交叉验证",
+      "keywords": [
+        "说话人",
+        "录音",
+        "随机切分",
+        "新说话人",
+        "数据泄漏",
+        "语音分类",
+        "分组"
+      ],
+      "summary": "同一说话人的样本高度相关。按录音随机切分可能测到对已知人的泛化，而目标是未见过的人。分差只是排查线索。",
+      "keyPoints": [
+        "检查各集合的说话人 ID 交集、重复音频和切片来源，避免同一源文件的增强版本跨集合。",
+        "用说话人作为分组单位隔离训练、验证与测试。检查类别覆盖，标准化等统计量只在训练部分拟合。",
+        "固定模型比较随机与分组结果，并按设备、噪声等子群分析。若仍有差距，继续检查线上分布和预处理。"
+      ]
+    },
+    {
+      "id": "kb-ai-evalmode",
+      "domain": "AI 算法 · Python 工程",
+      "title": "PyTorch 推理模式",
+      "source": "PyTorch · Locally disabling gradient computation、Module.eval、Dropout",
+      "version": "PyTorch 2.x",
+      "keywords": [
+        "PyTorch",
+        "推理",
+        "Dropout",
+        "BatchNorm",
+        "no_grad",
+        "eval()",
+        "输出"
+      ],
+      "summary": "梯度记录和模块训练状态是不同开关。关闭自动微分不会自动改变 Dropout 或 BatchNorm 的训练行为。",
+      "keyPoints": [
+        "标准 Dropout 在训练态随机屏蔽，评估态为恒等映射。默认跟踪运行统计的 BatchNorm 在评估时使用已有统计。",
+        "推理通常先调用 model.eval()，再用 no_grad 或 inference_mode。验证结束后继续训练要恢复 train()。",
+        "固定输入张量而非只固定文件，排除随机预处理。检查子模块状态和运行统计，允许合理数值误差。"
+      ]
+    },
+    {
+      "id": "kb-ai-cosine",
+      "domain": "AI 算法 · 大模型应用",
+      "title": "向量检索",
+      "source": "scikit-learn · cosine_similarity；Faiss Wiki · MetricType and distances",
+      "version": "非零实向量 · 精确检索",
+      "keywords": [
+        "向量检索",
+        "点积",
+        "余弦",
+        "内积",
+        "向量",
+        "索引",
+        "相似度"
+      ],
+      "summary": "点积同时受向量长度和方向影响，余弦消除非零向量的模长影响。选择度量需与模型的训练和检索目标一致。",
+      "keyPoints": [
+        "点积为 2 和 1。余弦分别为 1/√2 和 1，因此两种排序相反。",
+        "文档向量入库前做 L2 归一化，查询也归一化时内积值等于余弦。单次非零查询只比较名次时，查询模长是公共正因子。",
+        "零向量没有定义良好的方向，应明确过滤或兜底。近似索引还需与精确计算对照以区分索引误差。"
+      ]
+    },
+    {
+      "id": "kb-ai-auc",
+      "domain": "AI 算法 · 模型评估",
+      "title": "ROC AUC 与阈值",
+      "source": "scikit-learn · roc_auc_score、average_precision_score；Fawcett 2006, An introduction to ROC analysis",
+      "version": "二分类 · 无样本权重",
+      "keywords": [
+        "ROC AUC",
+        "正负配对",
+        "正样本",
+        "负样本",
+        "排序",
+        "上线阈值",
+        "同分"
+      ],
+      "summary": "二分类 ROC AUC 可以理解为随机正例排在随机负例之前的概率，同分贡献半次胜出。它衡量排序而不指定运营点。",
+      "keyPoints": [
+        "两个正例与两个负例组成四对。0.9 胜两次，0.4 胜一次，故 AUC 为 3/4。",
+        "严格递增变换保持排序却可能改变固定阈值下的预测。AUC 高也不保证概率校准好。",
+        "结合实际基准率、误报与漏报成本，在验证集比较精确率、召回率和处理容量，冻结阈值再独立评测。"
+      ]
+    },
+    {
+      "id": "kb-ai-accum",
+      "domain": "AI 算法 · Python 工程",
+      "title": "梯度累积",
+      "source": "PyTorch · AMP examples: Gradient accumulation、Optimizer.zero_grad、BatchNorm2d",
+      "version": "PyTorch 2.x · 单卡",
+      "keywords": [
+        "梯度累积",
+        "微批",
+        "显存",
+        "清梯度",
+        "批均值",
+        "反向传播",
+        "batch size"
+      ],
+      "summary": "同一组参数上累加四个等大微批的平均梯度，每份按四分之一缩放，可得到逐样本可加损失的整批平均梯度。",
+      "keyPoints": [
+        "组开始时清空梯度，每个微批对 loss/4 做 backward，组末只执行一次 step。不能每个微批都清空或更新参数。",
+        "微批样本数不等时按有效样本数占比加权。末组不足四批需按实际数量重新计算分母。",
+        "BatchNorm 统计和批内对比损失会改变结果。用相同权重、固定输入和确定性模型比较更新前的各层梯度误差。"
+      ]
+    },
+    {
+      "id": "kb-ai-ablate",
+      "domain": "AI 算法 · 实验设计",
+      "title": "消融实验与公平对照",
+      "source": "Google Machine Learning Crash Course · Production ML systems；scikit-learn · RepeatedKFold",
+      "version": "双因素消融实验",
+      "keywords": [
+        "消融实验",
+        "数据增强",
+        "新损失",
+        "交互作用",
+        "F1",
+        "实验项目",
+        "随机种子"
+      ],
+      "summary": "用两因素四组合对照分离单项影响和交互。单次联合提升不能识别每项贡献，也不能排除随机波动。",
+      "keyPoints": [
+        "四组分别是基线、仅增强、仅新损失、两者同时使用。保持数据切分、评测脚本和训练预算可比。",
+        "交互可比较有无增强时切换损失的收益差。若基线、仅增强、仅损失、联合依次为 78、81、80、82，交互为负一个百分点。",
+        "各组使用配对种子重复训练，报告差值分布。固定阈值或统一阈值选择流程，最后用留出测试集确认。"
+      ]
+    },
+    {
+      "id": "kb-ai-ranking",
+      "domain": "AI 算法 · 模型评估",
+      "title": "推荐模型上线评测",
+      "source": "Google Rules of ML · Training-serving skew；Kohavi et al. · Trustworthy Online Controlled Experiments",
+      "version": "线上随机对照实验",
+      "keywords": [
+        "推荐项目",
+        "NDCG@10",
+        "灰度",
+        "点击率",
+        "尾延迟",
+        "超时回退",
+        "放量",
+        "特征不一致"
+      ],
+      "summary": "离线排名指标不等于线上用户收益。先依据护栏限制风险，再核查分流、日志、特征和服务路径，最后通过受控实验决定是否扩大流量。",
+      "keyPoints": [
+        "设定点击、错误率和尾延迟的停止标准。触线时先暂停或回滚，保留带版本和分组的可重放样本。",
+        "核查随机分流单位、样本比例和曝光分母。按请求对比离线与在线特征、候选集、排序结果及超时降级。",
+        "对照相同流量回放，在延迟预算内验证修复。重新做随机对照，预先确定周期和主指标，检查置信区间、关键分群及护栏。不能仅凭未超时子集证明因果。"
+      ]
     }
   ],
   "questions": [
     {
-      "id": "q-ai-rag-01",
-      "stage": "大模型与 RAG 工程",
-      "type": "场景应用题",
-      "difficulty": 4,
-      "title": "生产级 RAG 系统如何提升检索准确率并抑制幻觉？",
-      "question": "很多团队搭了基础版 RAG（切片 + 向量库 + LLM），但上线后发现经常“检索不到关键段落”或者“模型胡编乱造”。你会从哪些环节系统性地优化这个 RAG 链路？",
-      "knowledgeIds": [
-        "kb-ai-rag"
-      ],
-      "competencyId": "llm-rag",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "文档解析与语义分块（保留标题元数据与 Overlap）",
-          "weight": 25,
-          "keywords": [
-            "分块",
-            "Chunk",
-            "重叠",
-            "overlap",
-            "元数据",
-            "清洗",
-            "语义"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "混合检索（向量检索 + BM25 关键词检索）",
-          "weight": 25,
-          "keywords": [
-            "混合检索",
-            "BM25",
-            "Hybrid",
-            "稀疏",
-            "关键词",
-            "向量"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "精排重排（Cross-Encoder Rerank）与 Query 改写",
-          "weight": 25,
-          "keywords": [
-            "Rerank",
-            "重排",
-            "Cross-Encoder",
-            "改写",
-            "召回",
-            "精排"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "生成侧溯源拒答约束与量化评测（Recall/Faithfulness）",
-          "weight": 25,
-          "keywords": [
-            "幻觉",
-            "引用",
-            "拒答",
-            "评测",
-            "Recall",
-            "忠实度",
-            "Faithfulness"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "如果用户问的是一个包含专有名词或报错码（如 ERR_4029）的问题，纯向量检索为什么容易失效？混合检索是怎么弥补的？",
-        "deep": "很专业的工程视角！那在引入 Rerank 模型后，端到端响应延迟可能会增加几百毫秒，你在工程上会怎么权衡召回质量与推理延迟？",
-        "wrong": "单纯调大 Top-K 把几十段文本全塞进 Prompt，反而容易触发模型的“中间遗忘（Lost in the Middle）”并引入噪声，加重幻觉。"
-      },
-      "sampleAnswers": {
-        "excellent": "我会分四个环节优化：第一在索引侧，优化文档清洗和语义分块，保留父子文档层级、标题元数据及合理 overlap，避免关键上下文被切碎；第二在召回侧，用 Hybrid Search 结合向量检索和 BM25 稀疏检索，弥补向量对专有名词和精确代码不敏感的短板，必要时做 Query 改写；第三在精排侧，引入 Cross-Encoder Rerank 对 Top-50 候选重排取最相关的 Top-5；第四在生成与评测侧，Prompt 强制要求仅基于检索片段作答、无依据则拒答并标注引用来源，同时建立 Recall@K 和 Faithfulness 自动化评测集持续迭代。",
-        "shallow": "可以调整一下文本切块的大小，换一个更好的 Embedding 模型，然后加一个重排模型，再在提示词里告诉大模型不要胡说八道。",
-        "wrong": "直接把所有文档按固定 100 字切分，然后把 Top-50 全部拼到 Prompt 里，只要给大模型的上下文越多，它就越不会产生幻觉。"
-      },
-      "misconceptions": [
-        "认为增加召回段落数量一定能提高答案准确率。",
-        "只评估最终生成结果，忽略相关证据是否被召回。"
-      ],
-      "phase": "mid"
-    },
-    {
-      "id": "q-ai-trans-02",
-      "stage": "深度学习核心原理",
+      "id": "q-ai-split",
+      "stage": "核心技术原理",
       "type": "技术原理题",
-      "difficulty": 3,
-      "title": "Transformer 自注意力中为什么要除以 √d_k？",
-      "question": "回到基础原理：在 Transformer 的 Scaled Dot-Product Attention 中，Q 和 K 做点积之后为什么要除以根号 d_k？如果不除，在训练时会引发什么后果？",
+      "difficulty": 1,
+      "title": "训练集、验证集和测试集：挑模型看哪份数据？",
+      "question": "训练一个图片分类器，你保存了十个轮次的模型。有训练集、验证集和测试集，分别用来做什么？同学想把测试集上最高的一次成绩写进报告，你怎么看？",
       "knowledgeIds": [
-        "kb-ai-transformer"
+        "kb-ai-split"
       ],
-      "competencyId": "dl-basic",
+      "competencyId": "eval-opt",
       "rubric": [
         {
           "id": "r1",
-          "label": "高维点积方差随 d_k 线性增长",
-          "weight": 35,
+          "label": "训练集的用途",
+          "weight": 25,
           "keywords": [
-            "方差",
-            "维度",
-            "d_k",
-            "增大",
-            "线性",
-            "标准差"
+            "拟合",
+            "更新参数",
+            "训练损失"
           ]
         },
         {
           "id": "r2",
-          "label": "点积过大导致 Softmax 进入饱和区、分布极端",
+          "label": "说明验证时机",
           "weight": 30,
           "keywords": [
-            "Softmax",
-            "饱和",
-            "极端",
-            "one-hot",
-            "接近1"
+            "验证集",
+            "选轮次",
+            "早停",
+            "挑选"
           ]
         },
         {
           "id": "r3",
-          "label": "引发反向传播梯度消失、难以收敛",
+          "label": "独立报告",
           "weight": 25,
           "keywords": [
-            "梯度消失",
-            "梯度",
-            "趋近于0",
-            "收敛"
+            "独立",
+            "最终评测",
+            "固定方案"
           ]
         },
         {
           "id": "r4",
-          "label": "延伸多头注意力或 KV Cache 等工程理解",
-          "weight": 10,
+          "label": "解释择优偏差",
+          "weight": 20,
           "keywords": [
-            "多头",
-            "子空间",
-            "KV Cache",
-            "并行"
+            "偏高",
+            "乐观",
+            "参与选",
+            "泄漏"
           ]
         }
       ],
       "followUps": {
-        "shallow": "假设 Q 和 K 的每个分量都服从均值 0、方差 1 的独立同分布，能口述推导一下它们点积的方差为什么正好是 d_k 吗？",
-        "deep": "数学直觉非常准确！那在实际部署大语言模型做自回归推理时，KV Cache 是怎么减少重复计算的？它又会带来什么显存瓶颈？",
-        "wrong": "除以根号 d_k 并不是为了做归一化让结果落在 0 到 1 之间，而是为了控制点积结果的方差稳定在 1 左右，防止 Softmax 梯度消失。"
+        "shallow": "如果第六轮验证表现最好，第十轮训练损失最低，你会按什么选？",
+        "deep": "测试成绩已经影响了多次改动，如何在报告里诚实地补救？",
+        "wrong": "测试集没有参与反向传播，为什么它仍可能影响选出的模型？"
       },
       "sampleAnswers": {
-        "excellent": "假设 Q 和 K 的各维元素独立且服从均值 0、方差 1 的分布，它们点积是 d_k 个乘积项求和，方差会膨胀到 d_k。当 d_k 很大时，点积数值绝对值会变得很大，送入 Softmax 后输出会极端趋近于 one-hot 分布，落入 Softmax 的饱和区，导致反向传播时梯度趋近于 0（梯度消失），模型难以训练收敛。除以 sqrt(d_k) 可以把点积方差重新拉回 1，维持健康的梯度流动；同时配合多头注意力机制，让模型在不同子空间捕捉多维度语义依赖。",
-        "shallow": "因为维度太高的时候点积算出来的数太大了，经过 Softmax 之后会导致梯度消失，所以要除以根号 d_k 缩放一下。",
-        "wrong": "除以根号 d_k 是为了把相似度矩阵压缩到 0 和 1 之间，代替 LayerNorm 起到加速矩阵乘法计算的作用。"
+        "excellent": "首先训练集提供训练损失，让优化器更新参数。用验证集选轮次和早停，固定方案后才用独立测试集做最终评测。因为取测试最高分让它参与选择，结果会偏高，不能当成独立估计。",
+        "shallow": "训练集用来拟合，验证集用来挑选模型，测试集看效果。",
+        "wrong": "挑测试成绩最高的模型最公平，反正没有反向传播。"
       },
       "misconceptions": [
-        "认为缩放后每个点积都落在 0 到 1 之间。",
-        "把点积的方差与标准差混淆，直接除以 d_k。"
+        "验证集和测试集可以一直互换。",
+        "测试次数越多取最高分越可靠。"
       ],
       "phase": "early"
     },
     {
-      "id": "q-ai-async-03",
-      "stage": "大模型与 RAG 工程",
-      "type": "场景应用题",
-      "difficulty": 3,
-      "title": "如何限制 Python 批量向量化任务的并发与积压？",
-      "question": "要用 Python 异步调用远程 Embedding 接口处理十万段文本，接口最多允许 8 个并发请求。如何避免一次性创建海量任务，并处理超时和临时限流？",
+      "id": "q-ai-alias",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 1,
+      "title": "Python 嵌套列表：为什么一个样本改了整批标签？",
+      "question": "用 Python 初始化三条样本的标签：labels = [[0, 0]] * 3，随后 labels[0][1] = 1。打印嵌套列表得到什么？如何让每行独立？",
       "knowledgeIds": [
-        "kb-python-asyncio"
+        "kb-ai-alias"
       ],
       "competencyId": "python-eng",
       "rubric": [
         {
           "id": "r1",
-          "label": "采用流式生产和有界队列",
-          "weight": 30,
+          "label": "正确预测输出",
+          "weight": 25,
           "keywords": [
-            "有界队列",
-            "maxsize",
-            "背压",
-            "按需"
+            "三行",
+            "全部变成",
+            "[0,1]"
           ]
         },
         {
           "id": "r2",
-          "label": "落实在途并发上限",
-          "weight": 25,
-          "keywords": [
-            "消费者",
-            "并发",
-            "Semaphore",
-            "worker"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "限制等待时间与重试成本",
-          "weight": 25,
-          "keywords": [
-            "超时",
-            "timeout",
-            "退避",
-            "重试"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "处理失败记录与资源释放",
-          "weight": 20,
-          "keywords": [
-            "失败记录",
-            "取消",
-            "finally",
-            "task_done",
-            "关闭"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "如果只在请求前使用信号量，但提前创建十万个协程任务，什么资源仍可能增长？",
-        "deep": "如果接口还限制每分钟请求总数，8 个消费者能保证不超额吗？",
-        "wrong": "把所有文本直接交给 gather 时，是什么机制在约束等待中的任务数量？"
-      },
-      "sampleAnswers": {
-        "excellent": "我会流式读取文本，向设有 maxsize 的 asyncio.Queue 写入任务，队列满时等待，形成背压。启动 8 个消费者，每个一次只等待一个请求。用 asyncio.timeout 设超时上限，遇到临时限流时尊重 Retry-After 并进行有次数上限的退避重试。保存每段的编号和结果或失败记录，在 finally 调用 task_done，取消时释放连接并继续传播取消信号。",
-        "shallow": "我会用 Semaphore 限制并发，失败的请求稍后重试。",
-        "wrong": "直接把十万次请求交给 gather，事件循环会自动根据服务端限制只发八个。"
-      },
-      "misconceptions": [
-        "把异步调度等同于自动限流。",
-        "只限制活动请求数，却提前为全部输入创建等待任务。"
-      ],
-      "phase": "mid"
-    },
-    {
-      "id": "q-ai-eval-04",
-      "stage": "大模型与 RAG 工程",
-      "type": "场景应用题",
-      "difficulty": 4,
-      "title": "RAG 召回率上升，答案质量却下降，如何定位？",
-      "question": "团队更换检索器后，离线 Recall@5 提高了，用户却反馈答案错得更多。你会如何核对指标，并设计实验区分检索、上下文组装和生成环节的问题？",
-      "knowledgeIds": [
-        "kb-ai-rag-eval",
-        "kb-ai-rag"
-      ],
-      "competencyId": "eval-opt",
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "定义相关证据标注与 Recall@5 分母",
-          "weight": 25,
-          "keywords": [
-            "标注",
-            "相关项",
-            "相关证据",
-            "分母"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "分离检索结果和模型实际上下文",
-          "weight": 25,
-          "keywords": [
-            "截断",
-            "上下文",
-            "噪声",
-            "排序"
-          ]
-        },
-        {
-          "id": "r3",
-          "label": "评估生成忠实度与答案正确性",
-          "weight": 25,
-          "keywords": [
-            "忠实度",
-            "断言",
-            "参考答案",
-            "正确性"
-          ]
-        },
-        {
-          "id": "r4",
-          "label": "控制变量并分组核查变化",
-          "weight": 25,
-          "keywords": [
-            "固定",
-            "对照",
-            "分组",
-            "抽检",
-            "留出集"
-          ]
-        }
-      ],
-      "followUps": {
-        "shallow": "一道题有 4 个标注相关段落，前 5 条结果包含其中 3 个，Recall@5 是多少？",
-        "deep": "如果标注段落随着新版分块策略变化，怎样保证两个检索器的评测可比？",
-        "wrong": "前五条里找到一个正确段落，能保证它最终进入提示词并被准确引用吗？"
-      },
-      "sampleAnswers": {
-        "excellent": "先用同一留出集复核标注，逐题把前五条命中的相关证据数除以全部标注相关证据数，再分组比较。固定生成模型、提示词和上下文预算，对照两版检索结果与模型实际输入，检查排序、噪声和截断。再换成人工标注的证据运行生成，逐条核对断言是否有上下文支持，用参考答案另评正确性。对退化样本做人工抽检，确认是证据缺失、被截断还是模型误读。",
-        "shallow": "可以手工看几条检索结果，再检查大模型有没有胡编。",
-        "wrong": "Recall@5 上升说明检索和上下文必然更好，只能是模型性能下降。"
-      },
-      "misconceptions": [
-        "用返回结果总数作为召回率的分母。",
-        "把忠实于上下文等同于答案一定正确。"
-      ],
-      "phase": "late"
-    },
-    {
-      "id": "q-ai-proj-01",
-      "stage": "项目经历深挖",
-      "type": "项目深挖题",
-      "difficulty": 4,
-      "title": "问答项目的幻觉与推理延迟权衡",
-      "question": "结合项目，如何判断幻觉来自检索还是生成？你在提示词、RAG 和微调之间怎样取舍？",
-      "knowledgeIds": [
-        "kb-ai-proj-arch"
-      ],
-      "competencyId": "eval-opt",
-      "isProjectQuestion": true,
-      "rubric": [
-        {
-          "id": "r1",
-          "label": "建立基线",
-          "weight": 20,
-          "keywords": [
-            "评测集",
-            "幻觉",
-            "基线"
-          ]
-        },
-        {
-          "id": "r2",
-          "label": "区分失败环节",
+          "label": "解释共享引用",
           "weight": 30,
           "keywords": [
-            "召回",
-            "证据",
-            "忠实度"
+            "引用",
+            "同一个",
+            "共享",
+            "原地修改"
           ]
         },
         {
           "id": "r3",
-          "label": "比较技术路线",
-          "weight": 30,
+          "label": "构造独立对象",
+          "weight": 25,
           "keywords": [
-            "提示词",
-            "RAG",
-            "微调",
-            "重排"
+            "推导式",
+            "range(3)",
+            "每次新建"
           ]
         },
         {
           "id": "r4",
-          "label": "验证上线收益",
+          "label": "验证隔离",
           "weight": 20,
           "keywords": [
-            "P99",
-            "回流",
-            "延迟"
+            "is",
+            "身份",
+            "第二行",
+            "互不影响"
           ]
         }
       ],
       "followUps": {
-        "shallow": "占比最高的错误是什么？",
-        "deep": "重排提升质量却超出延迟预算怎么办？",
-        "wrong": "只展示几条成功样例能说明改动有效吗？"
+        "shallow": "用 is 和用 == 比较前两行，分别说明什么？",
+        "deep": "如果执行 labels[0] = [0, 1]，另外两行会变吗？",
+        "wrong": "外层列表有三个位置，是否等于内层也创建了三个对象？"
       },
       "sampleAnswers": {
-        "excellent": "我按文档类型分层建立评测集，发现幻觉集中在跨段条款。替换为人工证据后忠实度恢复，定位到召回问题。提示词无法补回缺失信息，文档频繁更新又增加微调成本，我改用保留标题的 RAG 分块和轻量重排。留出集召回从 73% 提升到 86%，P99 延迟仍在预算内，线上坏例持续回流。",
-        "shallow": "我换了向量库，效果好了一些。",
-        "wrong": "微调一次就能保证所有新知识都准确。"
+        "excellent": "三行全部变成 [0,1]。因为乘法只是重复同一个子列表的引用，原地修改会共享结果。改用列表推导式 [[0,0] for _ in range(3)] 每次新建一行。最后用 is 检查身份，再改第一行确保第二行不变。",
+        "shallow": "三行都会变，因为共享了引用。",
+        "wrong": "只有第一行变，乘以三会自动把内部对象复制三份。"
       },
       "misconceptions": [
-        "没有定位失败环节就启动微调。",
-        "只评召回，不看生成忠实度。"
+        "外层调用 copy 就能隔离所有行。",
+        "相等的列表一定是同一对象。"
       ],
-      "phase": "late"
+      "phase": "early"
     },
     {
       "id": "q-ai-hr-01",
@@ -865,6 +870,302 @@
       }
     },
     {
+      "id": "q-ai-pr",
+      "stage": "核心技术原理",
+      "type": "场景应用题",
+      "difficulty": 2,
+      "title": "精确率与召回率：一百条报警中有多少是真的？",
+      "question": "异常检测中有 80 条真实异常，模型发出 100 条报警，其中 60 条命中。请算精确率和召回率。若漏掉异常的代价更高，你会怎样尝试调整阈值？",
+      "knowledgeIds": [
+        "kb-ai-pr"
+      ],
+      "competencyId": "eval-opt",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "确认混淆矩阵",
+          "weight": 25,
+          "keywords": [
+            "TP",
+            "误报40",
+            "漏报20",
+            "FP",
+            "FN"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "计算精确率",
+          "weight": 30,
+          "keywords": [
+            "精确率为60%",
+            "精确率是60%",
+            "60/100",
+            "查准率60%"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "计算召回率",
+          "weight": 25,
+          "keywords": [
+            "召回率为75%",
+            "召回率是75%",
+            "60/80",
+            "查全率75%"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明调整条件与代价",
+          "weight": 20,
+          "keywords": [
+            "降低阈值",
+            "下调阈值",
+            "误报",
+            "复核量"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "漏掉的 20 条属于哪个分母？",
+        "deep": "每天最多只能复核 90 条报警，如何比较两个模型？",
+        "wrong": "如果所有样本都报警，召回率会是多少，能说明模型优秀吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "TP 为 60，误报40，漏报20。精确率看报警里有多少真的，60/100，精确率为 60%。召回率看真实异常中抓住多少，60/80，召回率为 75%。如果高分代表异常，我会在验证集降低阈值，比较减少的漏报与增加的误报和复核量。",
+        "shallow": "精确率是 60%，召回率是 75%，会考虑多报一些。",
+        "wrong": "精确率是 75%，召回率是 60%，调高阈值一定减少漏报。"
+      },
+      "misconceptions": [
+        "召回率只看发出的报警。",
+        "降低阈值一定提高精确率。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-ai-step",
+      "stage": "核心技术原理",
+      "type": "技术原理题",
+      "difficulty": 2,
+      "title": "梯度下降与学习率：一步更新后损失会变小吗？",
+      "question": "设损失 L(w) = (w - 3)²，初始 w = 1。做一步普通梯度下降，学习率分别取 0.25 和 1.5。请算出两种新参数，比较损失并解释原因。",
+      "knowledgeIds": [
+        "kb-ai-step"
+      ],
+      "competencyId": "dl-basic",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "求导和方向",
+          "weight": 25,
+          "keywords": [
+            "2(w-3)",
+            "-4",
+            "负梯度"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "计算两次更新",
+          "weight": 30,
+          "keywords": [
+            "得到2",
+            "得到7",
+            "w=2",
+            "w=7"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "比较损失",
+          "weight": 25,
+          "keywords": [
+            "损失为1",
+            "升到16",
+            "损失为16",
+            "降到1"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "解释步长边界",
+          "weight": 20,
+          "keywords": [
+            "越过",
+            "步长过大",
+            "过冲",
+            "更远"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "梯度是负数时，参数应该增加还是减少？",
+        "deep": "保持学习率为 1，参数会收敛还是来回振荡？请推两步。",
+        "wrong": "方向选对就一定下降吗？比较新位置和 3 的距离。"
+      },
+      "sampleAnswers": {
+        "excellent": "导数是 2(w-3)，代入 1 得 -4，沿负梯度更新要加上四倍学习率。第一种得到2，损失从 4 降到1。第二种得到7，损失升到16。因为步长过大，越过最优点后离 3 更远。",
+        "shallow": "梯度是 -4，两个结果是 w=2 和 w=7。",
+        "wrong": "只要沿着负梯度走，学习率越大损失就降得越多。"
+      },
+      "misconceptions": [
+        "梯度为负数时一定应该减小参数。",
+        "所有问题的最佳学习率一样。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-ai-trans-02",
+      "stage": "深度学习核心原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "Transformer 自注意力中为什么要除以 √d_k？",
+      "question": "回到基础原理：在 Transformer 的 Scaled Dot-Product Attention 中，Q 和 K 做点积之后为什么要除以根号 d_k？如果不除，在训练时会引发什么后果？",
+      "knowledgeIds": [
+        "kb-ai-transformer"
+      ],
+      "competencyId": "dl-basic",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "高维点积方差随 d_k 线性增长",
+          "weight": 35,
+          "keywords": [
+            "方差",
+            "维度",
+            "d_k",
+            "增大",
+            "线性",
+            "标准差"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "点积过大导致 Softmax 进入饱和区、分布极端",
+          "weight": 30,
+          "keywords": [
+            "Softmax",
+            "饱和",
+            "极端",
+            "one-hot",
+            "接近1"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "引发反向传播梯度消失、难以收敛",
+          "weight": 25,
+          "keywords": [
+            "梯度消失",
+            "梯度",
+            "趋近于0",
+            "收敛"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "延伸多头注意力或 KV Cache 等工程理解",
+          "weight": 10,
+          "keywords": [
+            "多头",
+            "子空间",
+            "KV Cache",
+            "并行"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "假设 Q 和 K 的每个分量都服从均值 0、方差 1 的独立同分布，能口述推导一下它们点积的方差为什么正好是 d_k 吗？",
+        "deep": "数学直觉非常准确！那在实际部署大语言模型做自回归推理时，KV Cache 是怎么减少重复计算的？它又会带来什么显存瓶颈？",
+        "wrong": "除以根号 d_k 并不是为了做归一化让结果落在 0 到 1 之间，而是为了控制点积结果的方差稳定在 1 左右，防止 Softmax 梯度消失。"
+      },
+      "sampleAnswers": {
+        "excellent": "假设 Q 和 K 的各维元素独立且服从均值 0、方差 1 的分布，它们点积是 d_k 个乘积项求和，方差会膨胀到 d_k。当 d_k 很大时，点积数值绝对值会变得很大，送入 Softmax 后输出会极端趋近于 one-hot 分布，落入 Softmax 的饱和区，导致反向传播时梯度趋近于 0（梯度消失），模型难以训练收敛。除以 sqrt(d_k) 可以把点积方差重新拉回 1，维持健康的梯度流动；同时配合多头注意力机制，让模型在不同子空间捕捉多维度语义依赖。",
+        "shallow": "因为维度太高的时候点积算出来的数太大了，经过 Softmax 之后会导致梯度消失，所以要除以根号 d_k 缩放一下。",
+        "wrong": "除以根号 d_k 是为了把相似度矩阵压缩到 0 和 1 之间，代替 LayerNorm 起到加速矩阵乘法计算的作用。"
+      },
+      "misconceptions": [
+        "认为缩放后每个点积都落在 0 到 1 之间。",
+        "把点积的方差与标准差混淆，直接除以 d_k。"
+      ],
+      "phase": "early"
+    },
+    {
+      "id": "q-ai-async-03",
+      "stage": "大模型与 RAG 工程",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "title": "如何限制 Python 批量向量化任务的并发与积压？",
+      "question": "要用 Python 异步调用远程 Embedding 接口处理十万段文本，接口最多允许 8 个并发请求。如何避免一次性创建海量任务，并处理超时和临时限流？",
+      "knowledgeIds": [
+        "kb-python-asyncio"
+      ],
+      "competencyId": "python-eng",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "采用流式生产和有界队列",
+          "weight": 30,
+          "keywords": [
+            "有界队列",
+            "maxsize",
+            "背压",
+            "按需"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "落实在途并发上限",
+          "weight": 25,
+          "keywords": [
+            "消费者",
+            "并发",
+            "Semaphore",
+            "worker"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "限制等待时间与重试成本",
+          "weight": 25,
+          "keywords": [
+            "超时",
+            "timeout",
+            "退避",
+            "重试"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "处理失败记录与资源释放",
+          "weight": 20,
+          "keywords": [
+            "失败记录",
+            "取消",
+            "finally",
+            "task_done",
+            "关闭"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果只在请求前使用信号量，但提前创建十万个协程任务，什么资源仍可能增长？",
+        "deep": "如果接口还限制每分钟请求总数，8 个消费者能保证不超额吗？",
+        "wrong": "把所有文本直接交给 gather 时，是什么机制在约束等待中的任务数量？"
+      },
+      "sampleAnswers": {
+        "excellent": "我会流式读取文本，向设有 maxsize 的 asyncio.Queue 写入任务，队列满时等待，形成背压。启动 8 个消费者，每个一次只等待一个请求。用 asyncio.timeout 设超时上限，遇到临时限流时尊重 Retry-After 并进行有次数上限的退避重试。保存每段的编号和结果或失败记录，在 finally 调用 task_done，取消时释放连接并继续传播取消信号。",
+        "shallow": "我会用 Semaphore 限制并发，失败的请求稍后重试。",
+        "wrong": "直接把十万次请求交给 gather，事件循环会自动根据服务端限制只发八个。"
+      },
+      "misconceptions": [
+        "把异步调度等同于自动限流。",
+        "只限制活动请求数，却提前为全部输入创建等待任务。"
+      ],
+      "phase": "mid"
+    },
+    {
       "id": "q-ai-lora-01",
       "stage": "进阶原理",
       "phase": "mid",
@@ -930,6 +1231,744 @@
         "shallow": "冻结原始权重矩阵",
         "wrong": "LoRA 删除大部分基础权重"
       }
+    },
+    {
+      "id": "q-ai-group",
+      "stage": "进阶原理",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "title": "数据泄漏：随机切分的高分为何不能复现？",
+      "question": "语音分类要服务从没见过的新说话人。每人有几十条录音，随机切分有 98% 准确率，上线却掉到 70%。你怀疑数据泄漏，会先检查什么？怎样重做评测？",
+      "knowledgeIds": [
+        "kb-ai-group"
+      ],
+      "competencyId": "eval-opt",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "识别相关样本",
+          "weight": 25,
+          "keywords": [
+            "同一人",
+            "说话人ID",
+            "交集",
+            "重叠"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "制定隔离方案",
+          "weight": 30,
+          "keywords": [
+            "分组",
+            "GroupKFold",
+            "互斥",
+            "隔离"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "封闭训练流程",
+          "weight": 25,
+          "keywords": [
+            "训练集拟合",
+            "标准化",
+            "增强",
+            "切片"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验证与替代解释",
+          "weight": 20,
+          "keywords": [
+            "固定模型",
+            "设备",
+            "噪声",
+            "分布变化"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果同一个说话人在两边都有录音，模型可能学到了什么捷径？",
+        "deep": "只有几位说话人包含稀有类别，怎样报告不确定性？",
+        "wrong": "把每条录音都换一个文件名能保证说话人互不重叠吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "先算训练和测试的说话人 ID 交集，检查同一人录音及重复切片。按人分组让各集合互斥，增强只在训练侧做，标准化只用训练集拟合。最后固定模型比较两种切分，按设备和噪声分层。分差未必全是泄漏，也可能是分布变化。",
+        "shallow": "可能同一人出现在两边，按人分组再测。",
+        "wrong": "随机种子固定以后，各集合必然没有相同的说话人。"
+      },
+      "misconceptions": [
+        "换文件名就能排除泄漏。",
+        "分数下降足以证明唯一原因是泄漏。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-ai-evalmode",
+      "stage": "进阶原理",
+      "type": "场景应用题",
+      "difficulty": 3,
+      "title": "PyTorch 推理模式：关闭梯度后输出为什么还在变？",
+      "question": "同一张图重复推理，PyTorch 模型输出有波动。模型含 Dropout 和 BatchNorm，代码只用了 torch.no_grad()。它和 model.eval() 分别做什么？如何缩小排查范围？",
+      "knowledgeIds": [
+        "kb-ai-evalmode"
+      ],
+      "competencyId": "python-eng",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "区分梯度记录与模式",
+          "weight": 25,
+          "keywords": [
+            "梯度记录",
+            "计算图",
+            "训练状态"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "说明模块差异",
+          "weight": 30,
+          "keywords": [
+            "Dropout",
+            "BatchNorm",
+            "运行统计",
+            "随机屏蔽"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "组合推理调用",
+          "weight": 25,
+          "keywords": [
+            "eval()",
+            "no_grad",
+            "inference_mode"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "安排可复现排查",
+          "weight": 20,
+          "keywords": [
+            "固定输入",
+            "预处理",
+            "子模块",
+            "数值误差"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "只执行 eval()，是否还能对输出求梯度？",
+        "deep": "如果 BatchNorm 设置 track_running_stats=False，改变同批其他样本还会影响输出吗？",
+        "wrong": "禁用计算图会自动把模块的 training 属性改成 false 吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "no_grad 关闭梯度记录，不会切换训练状态。训练态 Dropout 会随机屏蔽，BatchNorm 默认在评估时使用运行统计。先调 model.eval()，再用 inference_mode。最后固定输入张量重复跑，检查子模块，隔离随机预处理和数值误差。",
+        "shallow": "先调 eval() 关闭 Dropout，推理时也用 no_grad。",
+        "wrong": "no_grad 就是评估模式，模型输出抖动一定是权重被更新了。"
+      },
+      "misconceptions": [
+        "eval() 会永久冻结参数。",
+        "所有 BatchNorm 配置评估时都用运行统计。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-ai-cosine",
+      "stage": "进阶原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "向量检索：点积和余弦为什么选出不同文档？",
+      "question": "查询向量 q=(1,0)，文档 A=(2,2)，B=(1,0)。按点积和余弦相似度分别会把谁排第一？如果索引只支持内积，怎样复现余弦排序？",
+      "knowledgeIds": [
+        "kb-ai-cosine"
+      ],
+      "competencyId": "llm-rag",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "给出点积结果",
+          "weight": 25,
+          "keywords": [
+            "点积为2",
+            "2和1",
+            "A第一",
+            "A排前"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "给出余弦结果",
+          "weight": 30,
+          "keywords": [
+            "0.707",
+            "1/√2",
+            "B第一",
+            "B排前"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "解释原因",
+          "weight": 25,
+          "keywords": [
+            "模长",
+            "方向",
+            "长度"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "说明入库与查询处理",
+          "weight": 20,
+          "keywords": [
+            "归一化",
+            "L2",
+            "零向量",
+            "单位向量"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "把 A 放大十倍，两个分数各怎么变？",
+        "deep": "如果只关心同一次查询的排序，查询向量本身必须归一化吗？什么时候必须？",
+        "wrong": "B 和查询完全同向，A 的余弦有可能比它更大吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "点积为2和1，因此 A 第一。余弦是 1/√2 约 0.707 和 1，B 第一。因为 A 模长较大而 B 方向完全相同。文档入库和查询都做 L2 归一化，再以内积计算。零向量要单独处理，避免除零。",
+        "shallow": "点积是 2 和 1，A 第一，余弦会考虑方向。",
+        "wrong": "点积排名和余弦排名总是一致，因为查询向量固定了。"
+      },
+      "misconceptions": [
+        "只归一化查询就能消除文档长度的影响。",
+        "零向量的方向和所有向量都相同。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-ai-auc",
+      "stage": "进阶原理",
+      "type": "技术原理题",
+      "difficulty": 3,
+      "title": "ROC AUC 与阈值：排序好就能直接上线吗？",
+      "question": "两个正样本的分数是 0.9 和 0.4，两个负样本是 0.8 和 0.1。分数越大越像正类。请用正负配对计算 ROC AUC，并解释为什么还不能据此决定上线阈值。",
+      "knowledgeIds": [
+        "kb-ai-auc"
+      ],
+      "competencyId": "eval-opt",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "穷举正负配对",
+          "weight": 25,
+          "keywords": [
+            "四对",
+            "4对",
+            "两两比较"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "得出正确排序比例",
+          "weight": 30,
+          "keywords": [
+            "三次",
+            "胜两次",
+            "0.75",
+            "75%"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "区分排序和决策",
+          "weight": 25,
+          "keywords": [
+            "排序",
+            "固定阈值",
+            "校准"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "给出业务选点依据",
+          "weight": 20,
+          "keywords": [
+            "验证集",
+            "误报",
+            "漏报",
+            "容量"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "0.4 和哪个负样本比较失败？",
+        "deep": "把四个分数都平方，AUC 和以 0.7 为阈值的分类结果各怎么变？",
+        "wrong": "两个正例分别与两个负例比较，总共能组成几对？"
+      },
+      "sampleAnswers": {
+        "excellent": "两正两负共四对，0.9 胜两次，0.4 只胜 0.1，合计三次，所以 AUC 为 0.75。它衡量排序，不直接决定固定阈值下的误报率。最后按误报、漏报成本和审核容量在验证集选阈值，再用测试集确认。",
+        "shallow": "有四对，算出来是 0.75。还要考虑误报。",
+        "wrong": "AUC 是 0.75 就表示模型应该把阈值设成 0.75。"
+      },
+      "misconceptions": [
+        "AUC 就是默认阈值下的准确率。",
+        "同分一律算正例输。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-ai-rag-01",
+      "stage": "大模型与 RAG 工程",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "生产级 RAG 系统如何提升检索准确率并抑制幻觉？",
+      "question": "很多团队搭了基础版 RAG（切片 + 向量库 + LLM），但上线后发现经常“检索不到关键段落”或者“模型胡编乱造”。你会从哪些环节系统性地优化这个 RAG 链路？",
+      "knowledgeIds": [
+        "kb-ai-rag"
+      ],
+      "competencyId": "llm-rag",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "文档解析与语义分块（保留标题元数据与 Overlap）",
+          "weight": 25,
+          "keywords": [
+            "分块",
+            "Chunk",
+            "重叠",
+            "overlap",
+            "元数据",
+            "清洗",
+            "语义"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "混合检索（向量检索 + BM25 关键词检索）",
+          "weight": 25,
+          "keywords": [
+            "混合检索",
+            "BM25",
+            "Hybrid",
+            "稀疏",
+            "关键词",
+            "向量"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "精排重排（Cross-Encoder Rerank）与 Query 改写",
+          "weight": 25,
+          "keywords": [
+            "Rerank",
+            "重排",
+            "Cross-Encoder",
+            "改写",
+            "召回",
+            "精排"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "生成侧溯源拒答约束与量化评测（Recall/Faithfulness）",
+          "weight": 25,
+          "keywords": [
+            "幻觉",
+            "引用",
+            "拒答",
+            "评测",
+            "Recall",
+            "忠实度",
+            "Faithfulness"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果用户问的是一个包含专有名词或报错码（如 ERR_4029）的问题，纯向量检索为什么容易失效？混合检索是怎么弥补的？",
+        "deep": "很专业的工程视角！那在引入 Rerank 模型后，端到端响应延迟可能会增加几百毫秒，你在工程上会怎么权衡召回质量与推理延迟？",
+        "wrong": "单纯调大 Top-K 把几十段文本全塞进 Prompt，反而容易触发模型的“中间遗忘（Lost in the Middle）”并引入噪声，加重幻觉。"
+      },
+      "sampleAnswers": {
+        "excellent": "我会分四个环节优化：第一在索引侧，优化文档清洗和语义分块，保留父子文档层级、标题元数据及合理 overlap，避免关键上下文被切碎；第二在召回侧，用 Hybrid Search 结合向量检索和 BM25 稀疏检索，弥补向量对专有名词和精确代码不敏感的短板，必要时做 Query 改写；第三在精排侧，引入 Cross-Encoder Rerank 对 Top-50 候选重排取最相关的 Top-5；第四在生成与评测侧，Prompt 强制要求仅基于检索片段作答、无依据则拒答并标注引用来源，同时建立 Recall@K 和 Faithfulness 自动化评测集持续迭代。",
+        "shallow": "可以调整一下文本切块的大小，换一个更好的 Embedding 模型，然后加一个重排模型，再在提示词里告诉大模型不要胡说八道。",
+        "wrong": "直接把所有文档按固定 100 字切分，然后把 Top-50 全部拼到 Prompt 里，只要给大模型的上下文越多，它就越不会产生幻觉。"
+      },
+      "misconceptions": [
+        "认为增加召回段落数量一定能提高答案准确率。",
+        "只评估最终生成结果，忽略相关证据是否被召回。"
+      ],
+      "phase": "mid"
+    },
+    {
+      "id": "q-ai-eval-04",
+      "stage": "大模型与 RAG 工程",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "RAG 召回率上升，答案质量却下降，如何定位？",
+      "question": "团队更换检索器后，离线 Recall@5 提高了，用户却反馈答案错得更多。你会如何核对指标，并设计实验区分检索、上下文组装和生成环节的问题？",
+      "knowledgeIds": [
+        "kb-ai-rag-eval",
+        "kb-ai-rag"
+      ],
+      "competencyId": "eval-opt",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "定义相关证据标注与 Recall@5 分母",
+          "weight": 25,
+          "keywords": [
+            "标注",
+            "相关项",
+            "相关证据",
+            "分母"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "分离检索结果和模型实际上下文",
+          "weight": 25,
+          "keywords": [
+            "截断",
+            "上下文",
+            "噪声",
+            "排序"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "评估生成忠实度与答案正确性",
+          "weight": 25,
+          "keywords": [
+            "忠实度",
+            "断言",
+            "参考答案",
+            "正确性"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "控制变量并分组核查变化",
+          "weight": 25,
+          "keywords": [
+            "固定",
+            "对照",
+            "分组",
+            "抽检",
+            "留出集"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "一道题有 4 个标注相关段落，前 5 条结果包含其中 3 个，Recall@5 是多少？",
+        "deep": "如果标注段落随着新版分块策略变化，怎样保证两个检索器的评测可比？",
+        "wrong": "前五条里找到一个正确段落，能保证它最终进入提示词并被准确引用吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "先用同一留出集复核标注，逐题把前五条命中的相关证据数除以全部标注相关证据数，再分组比较。固定生成模型、提示词和上下文预算，对照两版检索结果与模型实际输入，检查排序、噪声和截断。再换成人工标注的证据运行生成，逐条核对断言是否有上下文支持，用参考答案另评正确性。对退化样本做人工抽检，确认是证据缺失、被截断还是模型误读。",
+        "shallow": "可以手工看几条检索结果，再检查大模型有没有胡编。",
+        "wrong": "Recall@5 上升说明检索和上下文必然更好，只能是模型性能下降。"
+      },
+      "misconceptions": [
+        "用返回结果总数作为召回率的分母。",
+        "把忠实于上下文等同于答案一定正确。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-ai-proj-01",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 4,
+      "title": "问答项目的幻觉与推理延迟权衡",
+      "question": "结合项目，如何判断幻觉来自检索还是生成？你在提示词、RAG 和微调之间怎样取舍？",
+      "knowledgeIds": [
+        "kb-ai-proj-arch"
+      ],
+      "competencyId": "eval-opt",
+      "isProjectQuestion": true,
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "建立基线",
+          "weight": 20,
+          "keywords": [
+            "评测集",
+            "幻觉",
+            "基线"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "区分失败环节",
+          "weight": 30,
+          "keywords": [
+            "召回",
+            "证据",
+            "忠实度"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "比较技术路线",
+          "weight": 30,
+          "keywords": [
+            "提示词",
+            "RAG",
+            "微调",
+            "重排"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "验证上线收益",
+          "weight": 20,
+          "keywords": [
+            "P99",
+            "回流",
+            "延迟"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "占比最高的错误是什么？",
+        "deep": "重排提升质量却超出延迟预算怎么办？",
+        "wrong": "只展示几条成功样例能说明改动有效吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "我按文档类型分层建立评测集，发现幻觉集中在跨段条款。替换为人工证据后忠实度恢复，定位到召回问题。提示词无法补回缺失信息，文档频繁更新又增加微调成本，我改用保留标题的 RAG 分块和轻量重排。留出集召回从 73% 提升到 86%，P99 延迟仍在预算内，线上坏例持续回流。",
+        "shallow": "我换了向量库，效果好了一些。",
+        "wrong": "微调一次就能保证所有新知识都准确。"
+      },
+      "misconceptions": [
+        "没有定位失败环节就启动微调。",
+        "只评召回，不看生成忠实度。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-ai-accum",
+      "stage": "综合场景",
+      "type": "场景应用题",
+      "difficulty": 4,
+      "title": "梯度累积：显存只够八条，怎样模拟三十二条的更新？",
+      "question": "显存只放得下 8 个样本，想用梯度累积模拟 batch size 32 的一次更新。假设每个微批等大，损失取批均值。反向传播、清梯度和更新参数各在哪一步执行？什么情况下结果仍不同？",
+      "knowledgeIds": [
+        "kb-ai-accum"
+      ],
+      "competencyId": "python-eng",
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "说明损失归一化",
+          "weight": 25,
+          "keywords": [
+            "除以4",
+            "loss/4",
+            "四分之一",
+            "按样本数"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "说明反向和更新时机",
+          "weight": 30,
+          "keywords": [
+            "四次",
+            "backward",
+            "一次step",
+            "更新一次"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "确定清理边界",
+          "weight": 25,
+          "keywords": [
+            "组开始",
+            "清空梯度",
+            "zero_grad",
+            "组末"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "识别不等价条件",
+          "weight": 20,
+          "keywords": [
+            "BatchNorm",
+            "批内",
+            "统计量",
+            "不足四批"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "如果四份平均损失都不缩放，最终梯度会放大多少？",
+        "deep": "最后的微批分别有 8、8、3 条，怎样给每个均值加权？",
+        "wrong": "每个微批都清空梯度，最后一次 step 能看到前面三份梯度吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "组开始时 zero_grad 清空梯度。四个微批保持参数不变，分别对 loss/4 执行 backward，共四次，组末只做一次 step。因为每份均值占四分之一，才与整批平均对应。BatchNorm 的批内统计量可能不同，不足四批还要按样本数加权。最后固定输入比较各层梯度。",
+        "shallow": "先用 zero_grad 清梯度，再累积四次 backward，最后更新一次。我不确定损失怎么缩放。",
+        "wrong": "每个微批都更新参数一次，连续更新四次就一定等价于一次大批量更新。"
+      },
+      "misconceptions": [
+        "累积期间每次反向前都要清梯度。",
+        "四批不等长时平均四个均值总是正确的。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-ai-ablate",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 4,
+      "title": "消融实验与公平对照：两个改动一起上线，收益归谁？",
+      "question": "请结合你的实验项目或这个案例。团队同时加入数据增强和新损失函数，验证集 F1 从 0.78 到 0.82。你怎样设计消融实验，判断各自贡献、交互作用以及收益是否稳定？",
+      "knowledgeIds": [
+        "kb-ai-ablate"
+      ],
+      "competencyId": "research",
+      "isProjectQuestion": true,
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "建立完整对照",
+          "weight": 25,
+          "keywords": [
+            "四组",
+            "仅增强",
+            "仅新损失",
+            "基线"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "控制混杂因素",
+          "weight": 30,
+          "keywords": [
+            "切分",
+            "训练预算",
+            "评测脚本",
+            "固定阈值"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "计算交互而非均分",
+          "weight": 25,
+          "keywords": [
+            "收益差",
+            "差值之差",
+            "交互",
+            "边际收益"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "检查稳定性与泛化",
+          "weight": 20,
+          "keywords": [
+            "配对",
+            "种子",
+            "波动",
+            "独立测试"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "只跑基线和联合组，能不能判断某个改动实际拖了后腿？",
+        "deep": "若四组依次为 78、81、80、82，两项提升能简单相加吗？",
+        "wrong": "如果新方案训练时间翻倍，你怎么排除多训练带来的收益？"
+      },
+      "sampleAnswers": {
+        "excellent": "先做基线、仅增强、仅新损失和两者同时开启四组，保持切分、训练预算和评测脚本一致。对比有无增强时新损失的边际收益，差值之差衡量交互。最后用多组配对种子检查收益波动，并在独立测试集确认，不能把四个点平分。",
+        "shallow": "我会对比基线、仅增强和仅新损失的结果，保持数据切分一样，看看哪种分高。",
+        "wrong": "两个改动一共提高四个百分点，所以可以各算两个点。"
+      },
+      "misconceptions": [
+        "联合方案一定优于任一单项。",
+        "只报告最高一次就代表结果稳定。"
+      ],
+      "phase": "late"
+    },
+    {
+      "id": "q-ai-ranking",
+      "stage": "项目经历深挖",
+      "type": "项目深挖题",
+      "difficulty": 5,
+      "title": "推荐模型上线评测：离线指标涨了，线上点击却降了",
+      "question": "请复盘你做过的推荐项目，或用这个场景推演。新排序模型离线 NDCG@10 上升，灰度流量中点击率下降，尾延迟也上升。你会先做什么？怎样区分模型退化、特征不一致、实验偏差和超时回退？什么证据允许继续放量？",
+      "knowledgeIds": [
+        "kb-ai-ranking"
+      ],
+      "competencyId": "eval-opt",
+      "isProjectQuestion": true,
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "控制线上风险",
+          "weight": 25,
+          "keywords": [
+            "护栏",
+            "回滚",
+            "暂停",
+            "尾延迟"
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "核查实验可比性",
+          "weight": 30,
+          "keywords": [
+            "随机分流",
+            "样本比例",
+            "曝光",
+            "分母"
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "定位服务路径差异",
+          "weight": 25,
+          "keywords": [
+            "回放",
+            "特征",
+            "候选集",
+            "超时",
+            "降级"
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "提供放量标准",
+          "weight": 20,
+          "keywords": [
+            "置信区间",
+            "对照实验",
+            "预设",
+            "分群"
+          ]
+        }
+      ],
+      "followUps": {
+        "shallow": "一个请求超时后展示旧模型结果，这条曝光应该记在哪个实验组？",
+        "deep": "如果只分析未超时的请求，新模型点击率反而更高，可以直接放量吗？",
+        "wrong": "两组用户组成和曝光记录方式不同，直接看点击次数能证明模型优劣吗？"
+      },
+      "sampleAnswers": {
+        "excellent": "先检查尾延迟和点击护栏，触线立即暂停或回滚，留存版本与请求样本。核验用户随机分流、样本比例和曝光分母。用同一请求回放比对特征、候选集和分数，查超时降级比例。因为删除超时样本会引入选择偏差，按原分组评估。最后修复后重做随机对照实验，达到预设周期、主指标置信区间满足业务标准且关键分群和延迟护栏通过才逐步放量。",
+        "shallow": "先暂停灰度，看看尾延迟和超时，再检查线上特征。",
+        "wrong": "只要离线 NDCG 提高，就能证明新模型更好，直接全量上线。"
+      },
+      "misconceptions": [
+        "删掉所有超时样本就能得到无偏的线上收益。",
+        "点击率下降只能由模型本身引起。"
+      ],
+      "phase": "late"
     }
   ]
 }
