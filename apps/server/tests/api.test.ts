@@ -275,9 +275,9 @@ test('decision selection and fallback use distinct staged questions without scor
  let fail=false,chosen=''
  const server=createServer(async(req,res)=>{
   let body='';for await(const part of req)body+=part
-  const keys=Object.keys(JSON.parse(body).questions.pick.criteria);chosen=keys.at(-1)!
   if(fail){res.destroy();return}
-  res.end(JSON.stringify({answers:{pick:{choice:chosen,confidence:0.92}},latency_ms:12}))
+  const keys=Object.keys(JSON.parse(body).questions.pick.criteria);chosen=keys.at(-1)!
+  res.end(JSON.stringify({errorCode:0,answers:{pick:{choice:chosen,confidence:0.92}},latency_ms:12}))
  })
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>{server.closeAllConnections();server.close()})
  const addr=server.address();assert.ok(addr&&typeof addr==='object')
@@ -402,7 +402,7 @@ test('provider environment prioritizes standard names, preserves legacy aliases 
  assert.equal(legacy.defaults.decision.apiKey,'old')
  const e=load({DECISION_BASE_URL:'https://maas-api.antdigital.com/v1',DECISION_API_KEY:'new',DECISION_KEY:'old',DECISION_OPENAIURL:'https://example.org',LOCAL_ASR_WS_URL:'ws://127.0.0.1:8999/asr',LOCAL_AUDIO_BASE_URL:'http://127.0.0.1:8999/v1',ASR_PROVIDER:'local',ASR_MODE:'realtime',TTS_PROVIDER:'aliyun',ALIYUN_API_KEY:'speech'})
  assert.equal(e.defaults.decision.apiKey,'new');assert.equal(e.defaults.decision.provider,'ant');assert.equal(e.defaults.decision.auth,'bearer')
- assert.equal(e.defaults.decision.model,'lingdt-decision-fast-1.0')
+ assert.equal(e.defaults.decision.model,'lingdt-decision-1.0')
  assert.equal(e.speechDefaults.asrProvider,'local');assert.equal(e.speechDefaults.ttsProvider,'aliyun')
  assert.equal(checkWsUrl(e.localAudio.asrWsUrl,e.trustedBases),e.localAudio.asrWsUrl)
  assert.equal(checkBase(e.localAudio.baseUrl,e.trustedBases),e.localAudio.baseUrl)
@@ -453,10 +453,176 @@ test('System One handles raw and Bearer auth, HTTP 200 business errors and missi
  const server=createServer((req,res)=>{auths.push(String(req.headers.authorization));res.end(JSON.stringify({errorCode,answers:{pick:{type:'choice',choice:'basic'}}}))})
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>{server.closeAllConnections();server.close()})
  const addr=server.address();assert.ok(addr&&typeof addr==='object');const baseUrl=`http://127.0.0.1:${addr.port}/v1`
- const c={...env().defaults.decision,baseUrl,trustedBase:baseUrl,apiKey:'demo'}
+ const defaults=env().defaults.decision
+  assert.deepEqual([defaults.provider,defaults.auth,defaults.model],['ant','bearer','lingdt-decision-1.0'])
+  const c={...defaults,baseUrl,trustedBase:baseUrl,apiKey:'demo'}
+  c.provider='aliyun';c.auth='raw'
  assert.equal((await probeDecisionModel(c)).ok,true)
  c.provider='ant';c.auth='bearer';c.model='lingdt-decision-1.0'
  assert.equal((await probeDecisionModel(c)).ok,true);assert.deepEqual(auths,['demo','Bearer demo'])
  errorCode=1;assert.equal((await probeDecisionModel(c)).ok,false)
  errorCode=undefined;assert.equal((await probeDecisionModel(c)).ok,false)
+})
+
+
+test('System One combines selection and scoring, caps red flags, and never waits for coaching prose', async t => {
+  const requests: Record<string, {type:string; instructions:string; criteria:Record<string,string>}>[] = []
+  let flag = 'misconception'
+  const server = createServer(async(req,res)=>{
+    let body=''
+    for await(const part of req) body+=part
+    const {questions}=JSON.parse(body)
+    requests.push(questions)
+    const answers=Object.fromEntries(Object.keys(questions).map(id=>{
+      const {type, criteria}=questions[id]
+      if(type==='score') return [id,{type,score:criteria.length-1}]
+      if(type==='noul') return [id,{type,noul:id===flag?0.8:0.1}]
+      return [id,{type,choice:id==='next_action'?'advance_stage':id==='tone'?'affirm_transition':Object.keys(criteria)[0]}]
+    }))
+    res.end(JSON.stringify({errorCode:0,answers}))
+  })
+  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>{server.closeAllConnections();server.close()})
+  const addr=server.address();assert.ok(addr&&typeof addr==='object')
+  const settings=loadEnv(process.cwd(),{DATABASE_PATH:':memory:',DECISION_BASE_URL:`http://127.0.0.1:${addr.port}/v1`,DECISION_API_KEY:'test'})
+  let resolveFeedback!:(value:{feedback:string})=>void
+  const deferred=new Promise<{feedback:string}>(resolve=>{resolveFeedback=resolve})
+  const app=await buildApp(settings,async(_system,prompt)=>JSON.parse(prompt).turns?
+    {highlights:['已有依据'],improvements:['继续复盘'],recommendation:'再次练习'}:deferred)
+  t.after(async()=>{resolveFeedback({feedback:'结束'});await app.close()})
+  const {call}=client(app)
+  const s=await call('/interviews',{...config,practice:'project'})
+  const path='/interviews/'+s.id
+  const first=await call(path+'/answer',{answer:'这是第一份回答。',version:0})
+  assert.equal(first.coachAnalysis.source,'decision')
+  assert.equal(first.coachAnalysis.commentaryStatus,'pending')
+  assert.equal(first.coachAnalysis.totalScore,40)
+  assert.equal(first.coachAnalysis.nextAction,'advance_stage')
+  assert.equal(first.coachAnalysis.tone,'affirm_transition')
+  assert.equal(requests.length,1)
+  for(const [i,label] of ['背景与边界','排查与归因','方案与权衡','量化与兜底'].entries())assert.ok(requests[0]['r'+(i+1)].instructions.includes(label))
+  flag='buzzword_only'
+  const revised=await call(path+'/answer',{answer:'这是修改过的回答。',version:1,isRevision:true})
+  assert.equal(revised.coachAnalysis.totalScore,52)
+  assert.equal(revised.coachAnalysis.prevScore,40)
+  resolveFeedback({feedback:'补充对照依据。'})
+  await new Promise(resolve=>setImmediate(resolve))
+  const latest=await call(path)
+  assert.equal(latest.version,2)
+  assert.equal(latest.coachAnalysis.feedback,'补充对照依据。')
+  assert.equal(latest.coachAnalysis.commentaryStatus,'ready')
+  assert.equal(latest.coachAnalysis.totalScore,52)
+  await call(path+'/finish',{version:2})
+  assert.equal((await call('/reports/'+s.id)).overallScore,52)
+  const sim=await call('/interviews',{...config,flow:'full',mode:'simulation'})
+  const url='/interviews/'+sim.id
+  const start=await call(url+'/answer',{answer:'我做过缓存项目。',version:0})
+  const before=requests.length
+  const next=await call(url+'/answer',{answer:'这是模拟回答。',version:1})
+  assert.equal(requests.length,before+1)
+  assert.ok(requests.at(-1)!.r4 && requests.at(-1)!.pick)
+  const ids=Object.keys(requests.at(-1)!.pick.criteria)
+  assert.ok(ids.length<=8 && !ids.includes(start.current.questionId))
+  assert.equal(next.current.questionId,ids[0])
+  assert.doesNotMatch(JSON.stringify(next),/coachAnalysis|quickScore|totalScore|statusTags|feedback/)
+})
+
+
+test('three complete role banks have 90 scored questions and 10 unscored prompts each',()=>{
+  const assets=catalog(env().knowledge)
+  assert.equal(assets.questions.length,300)
+  for(const role of ['java-backend','web-frontend','ai-algorithm']){
+    const {questions}=assets.byPosition[role]
+    assert.equal(questions.length,100)
+    assert.ok(questions.some(q=>q.isBenchmark && q.category==='tech'))
+    const categories=Object.entries({intro:5,tech:55,project:15,scenario:15,behavioral:5,closing:5})
+    assert.deepEqual(questions.map(q=>q.category),categories.flatMap(([key,n])=>Array(n).fill(key)))
+    for(const q of questions){
+      assert.ok(q.brief && q.brief.length<=40 && q.tags && q.tags.length>=3,q.id)
+      assert.deepEqual(q.rubric.map(r=>r.id),['r1','r2','r3','r4'])
+      assert.ok(q.rubric.every(r=>r.weight>0 && r.keywords.some(Boolean)),q.id)
+      if(q.category==='project'||q.category==='scenario') assert.equal(q.rubricTemplate,'engineering',q.id)
+      if(q.category==='tech')assert.equal(q.rubricTemplate,'knowledge',q.id)
+      assert.ok(Object.values(q.followUps).every(Boolean)&&Object.values(q.sampleAnswers).every(Boolean),q.id)
+    }
+  }
+})
+
+
+test('generative focus anchors the first prompt and falls back to an unused topic match',async t=>{
+  const prompts: Array<{focusTopic:string;references:unknown[];coveredTopics:string[];weakSpots:string[]}> = []
+  const app=await buildApp(env(),async(_,prompt)=>{prompts.push(JSON.parse(prompt));return {}})
+  t.after(()=>app.close())
+  const {call}=client(app)
+  const input={...config,questionMode:'ai',focusTopic:' Redis 高并发 ',maxRounds:6}
+  await call('/interviews',{...input,maxRounds:11},400)
+  await call('/interviews',{...input,focusTopic:'a'.repeat(121)},400)
+  const s=await call('/interviews',input)
+  assert.equal(s.current.total,6)
+  assert.equal(prompts[0].focusTopic,'Redis 高并发')
+  assert.ok(prompts[0].references.length>0&&prompts[0].references.length<=3)
+  assert.deepEqual(prompts[0].coveredTopics,[])
+  assert.deepEqual(prompts[0].weakSpots,[])
+  assert.match(s.current.question,/Redis/i)
+  assert.ok(s.generativeState.coveredTopics.length)
+})
+
+test('generative simulation bridges delayed questions, protects scoring and recovers from invalid output',async t=>{
+  const tasks:Record<string,{criteria:Record<string,string>;instructions:string}>[]=[]
+  const server=createServer(async(req,res)=>{
+    let body='';for await(const part of req)body+=part
+    const {questions}=JSON.parse(body);tasks.push(questions)
+    const answers=Object.fromEntries(Object.entries(questions).map(([id,task])=>{
+      const {type}=task as {type:string}
+      return [id,type==='score'?{type,score:id==='r1'?0:2}:type==='noul'?{type,noul:0.1}:{type,choice:id==='tone'?'direct_probe':'advance_stage'}]
+    }))
+    res.end(JSON.stringify({errorCode:0,answers}))
+  })
+  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>{server.closeAllConnections();server.close()})
+  const addr=server.address();assert.ok(addr&&typeof addr==='object')
+  const e=loadEnv(process.cwd(),{DATABASE_PATH:':memory:',DECISION_BASE_URL:`http://127.0.0.1:${addr.port}/v1`,DECISION_API_KEY:'test'})
+  const q=catalog(e.knowledge).byPosition['java-backend'].questions.find(item=>item.isBenchmark)!
+  const sample={...q,sampleAnswer:q.sampleAnswers.excellent}
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const prompts: Array<{weakSpots:string[];coveredTopics:string[];decisionAction:string}> = []
+  const app=await buildApp(e,async(_,prompt)=>{
+    const input=JSON.parse(prompt)
+    if(input.score!==undefined)return {feedback:'补充依据'}
+    prompts.push(input)
+    if(input.round===1)return sample
+    if(input.round===2){await gate;return {...sample,question:'动态第二题？',rubric:q.rubric.map(r=>({...r,label:'第二轮'+r.label}))}}
+    return {}
+  })
+  t.after(async()=>{release();await app.close()})
+  const {call}=client(app)
+  const input={...config,mode:'simulation',questionMode:'ai',focusTopic:'Redis',maxRounds:6}
+  const s=await call('/interviews',input),path='/interviews/'+s.id
+  const next=await call(path+'/answer',{version:0,answer:q.sampleAnswers.excellent})
+  assert.equal(next.current.questionStatus,'generating')
+  assert.ok(next.current.bridgePrompt&&next.current.question===next.current.bridgePrompt)
+  assert.deepEqual(next.generativeState.weakSpots,[])
+  assert.doesNotMatch(JSON.stringify(next),/totalScore|rubric|feedback|sampleAnswer/)
+  assert.equal(tasks.length,1);assert.ok(!tasks[0].pick)
+  for(const k of ['misconception','buzzword_only'])assert.ok(tasks[0][k].criteria.true&&tasks[0][k].criteria.false)
+  assert.equal(prompts[1].decisionAction,'advance_stage')
+  assert.ok(prompts[1].weakSpots.length&&prompts[1].coveredTopics.length)
+  await call(path+'/answer',{version:1,answer:'提前回答'},409)
+  release();await new Promise(resolve=>setImmediate(resolve))
+  const ready=await call(path)
+  assert.equal(ready.version,1);assert.equal(ready.current.questionStatus,'ready');assert.equal(ready.current.question,'动态第二题？')
+  await call(path+'/answer',{version:1,answer:q.sampleAnswers.excellent})
+  assert.match(tasks[1].r1.instructions,/第二轮/)
+  await new Promise(resolve=>setImmediate(resolve))
+  const fallback=await call(path)
+  assert.equal(fallback.current.questionStatus,'ready');assert.match(fallback.current.question,/Redis/i)
+  const coach=await call('/interviews',{...input,mode:'coaching'})
+  const url='/interviews/'+coach.id
+  const draft=await call(url+'/answer',{version:0,answer:q.sampleAnswers.excellent})
+  assert.equal(draft.coachAnalysis.source,'decision')
+  await new Promise(resolve=>setImmediate(resolve))
+  const confirmed=await call(url+'/confirm-round',{version:1})
+  assert.equal(confirmed.current.question,'动态第二题？')
+  assert.equal(confirmed.current.questionStatus,'ready')
 })

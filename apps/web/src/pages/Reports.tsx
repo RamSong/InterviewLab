@@ -18,7 +18,7 @@ type ReportsProps = {
   onPractice: (positionId: string, questionId: string) => void
 }
 type Practice = ReportsProps['onPractice']
-const sourceNames = {llm: '大语言模型', rubric: '评分规则'}
+const sourceNames = {decision: '智能决策模型', llm: '大语言模型', rubric: '评分规则'}
 const modeNames = {coaching: '实时指导', simulation: '完整模拟'}
 const localDate = new Intl.DateTimeFormat('zh-CN', {dateStyle: 'medium', timeStyle: 'short', hour12: false})
 
@@ -192,6 +192,7 @@ function TurnReview({turn, index}: {turn: Turn; index: number}) {
     </div>
     <p className="reports-caption tabular">{dimensionsText(analysis.dimensions)}</p>
     {analysis.prevScore !== undefined && <p>修改前得分 {analysis.prevScore} 分</p>}
+    {analysis.statusTags?.map(tag => <span className="pill" key={tag}>{tag}</span>)}
     <p><strong>评分依据 </strong>{analysis.feedback}</p>
     {!!analysis.hitLabels.length && <p><strong className="reports-good">已覆盖 </strong>{analysis.hitLabels.join('、')}</p>}
     {!!analysis.missedLabels.length && <p><strong className="reports-warn">待补充 </strong>{analysis.missedLabels.join('、')}</p>}

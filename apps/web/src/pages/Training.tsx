@@ -253,7 +253,7 @@ function Library({ positionId, tab, onPractice }: LibraryProps) {
     const suffix = `?positionId=${encodeURIComponent(positionId)}`
     Promise.all([api<Question[]>(`/questions${suffix}`), api<Knowledge[]>(`/knowledge${suffix}`)])
       .then(([questions, knowledge]) => {
-        if (active) setCatalog({ questions, knowledge })
+        if (active) setCatalog({ questions: questions.filter(q => q.category !== 'intro' && q.category !== 'closing'), knowledge })
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : '加载失败')
@@ -287,10 +287,11 @@ function Library({ positionId, tab, onPractice }: LibraryProps) {
   const knowledge = catalog.knowledge.filter((k) =>
     matches([k.title, k.summary, ...k.keyPoints, ...k.keywords]),
   )
+  const category = (q: Question) => q.category ?? (q.isProjectQuestion || q.type === '项目深挖题' ? 'project' : q.type === '行为面试题' ? 'behavioral' : q.type === '场景应用题' ? 'scenario' : 'tech')
   const questions = catalog.questions.filter(
     (q) =>
-      (!type || type === q.type) &&
-      (matches([q.title, q.question, ...q.rubric.map((r) => r.label)]) ||
+      (!type || type === category(q)) &&
+      (matches([q.title, q.question, ...(q.tags ?? []), ...q.rubric.map((r) => r.label)]) ||
         knowledge.some((k) => q.knowledgeIds.includes(k.id))),
   )
   const ask = tab === 'questions'
@@ -309,7 +310,8 @@ function Library({ positionId, tab, onPractice }: LibraryProps) {
           <Dropdown ariaLabel="按题型筛选" align="end" className="library-type-select" value={type} onChange={setType}
             options={[
               { id: '', name: '全部题型' },
-              ...[...new Set(catalog.questions.map(q => q.type))].map(id => ({ id, name: id })),
+              { id: 'tech', name: '技术原理' }, { id: 'project', name: '项目深挖' },
+              { id: 'scenario', name: '业务场景' }, { id: 'behavioral', name: '团队协作' },
             ]} />
         )}
       </div>
@@ -320,6 +322,7 @@ function Library({ positionId, tab, onPractice }: LibraryProps) {
                 <details>
                   <summary>
                     <strong>{q.title}</strong>
+                    {q.tags?.slice(0, 3).map(tag => <span className="pill" key={tag}>{tag}</span>)}
                     <span className="row-detail">
                       {q.type} · 难度 L{q.difficulty} ·{' '}
                       {q.rubric

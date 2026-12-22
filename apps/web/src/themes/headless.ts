@@ -20,6 +20,11 @@ export function useHomeModel({
   return { weak, level, bio, minutes, durationLabel, stats, recent: dashboard?.recent ?? [] }
 }
 
+const topicChoices: Record<string,string[]> = {
+  'java-backend': ['Redis 高并发', 'JVM 调优与排查', '分布式事务与幂等'],
+  'web-frontend': ['React 渲染优化', '首屏白屏排查', 'Vite 与工程化'],
+  'ai-algorithm': ['RAG 召回率调优', 'LoRA 与显存估算', 'vLLM 推理加速'],
+}
 export function useSetupController({ meta, profile, mode, onStart, refresh }: Omit<ThemeSetupProps, 'busy'>) {
   const [modal, setModal] = useState(false)
   const [questionMode, setQuestionMode] = useState<'ai' | 'bank'>('bank')
@@ -42,7 +47,8 @@ export function useSetupController({ meta, profile, mode, onStart, refresh }: Om
   }
   const coaching = mode === 'coaching'
   const [advanced, setAdvanced] = useState(false)
-  const [chosen, setPosition] = useState(
+  const [focusTopic, setFocusTopic] = useState('')
+  const [chosen, setChosen] = useState(
     Object.hasOwn(meta.positions, profile.positionId)
       ? profile.positionId
       : (Object.keys(meta.positions)[0] ?? profile.positionId),
@@ -57,6 +63,11 @@ export function useSetupController({ meta, profile, mode, onStart, refresh }: Om
   const company = meta.companies.find((item) => item.id === companyId)
   const candidate = meta.candidates.find((item) => item.id === candidateId)
   const positionId = Object.hasOwn(meta.positions, chosen) ? chosen : core[0].id
+  const topics = topicChoices[positionId] ?? meta.positions[positionId].coreStack.slice(0,3)
+  function setPosition(next:string) {
+    if (next !== positionId && topics.includes(focusTopic)) setFocusTopic('')
+    setChosen(next)
+  }
   const other = !core.some((p) => p.id === positionId)
   const position = meta.positions[positionId]
   const interviewers = Object.values(meta.interviewers).filter(
@@ -68,6 +79,7 @@ export function useSetupController({ meta, profile, mode, onStart, refresh }: Om
   function start() {
     onStart({
       questionMode,
+      ...(questionMode === 'ai' && focusTopic.trim() && {focusTopic: focusTopic.trim()}),
       positionId,
       mode,
       interaction,
@@ -85,6 +97,7 @@ export function useSetupController({ meta, profile, mode, onStart, refresh }: Om
     setModal,
     questionMode,
     setQuestionMode,
+    focusTopic, setFocusTopic, topics,
     probe,
     checking,
     checkBank,

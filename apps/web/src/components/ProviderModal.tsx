@@ -32,8 +32,10 @@ const presets: Record<ProviderKind, Fields[]> = {
     { name: '自定义', vendor: 'custom' },
   ],
   decision: [
-    ant('LingDT-Decision-Fast-1.0'),
     ant('LingDT-Decision-1.0'),
+    ant('LingDT-Decision-1.1-27B'),
+    ant('LingDT-Decision-1.1-4B'),
+    ant('LingDT-Decision-Fast-1.0'),
     {
       name: '阿里云 decision-model',
       provider: 'aliyun',
@@ -41,8 +43,6 @@ const presets: Record<ProviderKind, Fields[]> = {
       model: 'decision-model',
       auth: 'raw',
     },
-    ant('LingDT-Decision-1.1-4B'),
-    ant('LingDT-Decision-1.1-27B'),
     { name: '自定义', provider: 'custom', auth: 'bearer' },
   ],
   asr: [
@@ -66,7 +66,7 @@ const defaults = {
   transport: 'realtime',
   engineType: '16k_zh',
   region: 'ap-beijing',
-  timeoutMs: '2500',
+  timeoutMs: '4000',
   voiceType: '501004',
   sampleRate: '24000',
   codec: 'mp3',

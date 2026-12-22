@@ -21,6 +21,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.live-focus-topic { max-width: 30%; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .live-time { height: 28px; flex-shrink: 0; }
 .live-error {
   display: flex;
@@ -242,3 +243,16 @@
 @media (prefers-reduced-motion: reduce) {
   .live .sim-wave-emblem.active span, .live .voice-visualizer.listening i { animation: none; }
 }
+
+.coach-status-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-status-tags .pill { margin: 6px 0 0; color: var(--sem-amber); }
+.coach-status-tags [data-tone=good] { color: var(--sem-green); }
+.coach-status-tags [data-tone=risk] { color: var(--sem-red); }
+.coach-commentary-skeleton { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+.coach-commentary-skeleton::after { content: ''; display: block; height: 9px; margin-top: 7px; border-radius: 5px; background: linear-gradient(90deg,var(--border),var(--surface-subtle),var(--border)); filter: blur(2px); }
+@media (prefers-reduced-motion: no-preference) {
+  .coach-commentary-skeleton::after { animation: coach-pulse 1.2s ease-in-out infinite alternate; }
+  .coach-commentary-ready { animation: coach-arrive .2s ease-out; }
+}
+@keyframes coach-pulse { to { opacity: .4; } }
+@keyframes coach-arrive { from { opacity: .3; transform: translateY(4px); } }

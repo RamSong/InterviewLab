@@ -21,8 +21,9 @@ export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
   const hasTencent = Boolean(secretId.trim() && secretKey.trim())
   const decisionUrl =
     e.DECISION_BASE_URL || e.DECISION_OPENAIURL || (host ? `https://${host}/compatible-mode/v1` : '')
-  const ant = URL.canParse(decisionUrl) && /(^|\.)antdigital\.com$/i.test(new URL(decisionUrl).hostname)
-  const provider = e.DECISION_PROVIDER || (ant ? 'ant' : 'aliyun')
+  const aliyunHost = URL.canParse(decisionUrl) && /(^|\.)aliyuncs\.com$/i.test(new URL(decisionUrl).hostname)
+  const legacyAliyun = !e.DECISION_BASE_URL && Boolean(e.DECISION_OPENAIURL || host)
+  const provider = e.DECISION_PROVIDER || (aliyunHost || legacyAliyun ? 'aliyun' : 'ant')
   const aliyun = {
     workspaceId: e.ALIYUN_WORKSPACE_ID || '',
     apiKey: e.ALIYUN_API_KEY || '',
@@ -57,9 +58,10 @@ export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
   const defaults = RuntimeSettingsSchema.parse({
     decision: {
       provider,
-      baseUrl: decisionUrl,
+      baseUrl:
+        decisionUrl || (provider === 'ant' && e.DECISION_API_KEY ? 'https://maas-api.antdigital.com/v1' : ''),
       apiKey: e.DECISION_API_KEY || (provider === 'aliyun' ? e.DECISION_KEY || e.DASHSCOPE_API_KEY : ''),
-      model: e.DECISION_MODEL || (provider === 'ant' ? 'lingdt-decision-fast-1.0' : 'decision-model'),
+      model: e.DECISION_MODEL || (provider === 'ant' ? 'lingdt-decision-1.0' : 'decision-model'),
       auth: e.DECISION_AUTH || (provider === 'ant' ? 'bearer' : 'raw'),
     },
     llm: {
