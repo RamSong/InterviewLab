@@ -197,8 +197,22 @@ export async function scoreAnswerByDecision(
         score('只依据候选人回答判断，接受等效说法。' + label, levels),
       ]),
     ),
-    misconception: { type: 'noul', instructions: '是否明确犯了已知概念错误？遗漏不算错误。' },
-    buzzword_only: { type: 'noul', instructions: '是否只堆砌名词或套话，缺少解释和因果依据？' },
+    misconception: {
+      type: 'noul',
+      instructions: '候选人回答是否明确包含概念或原理性错误？',
+      criteria: {
+        false: '回答基本正确或仅遗漏细节，无明显概念错误',
+        true: '回答明确出现错误结论或踩中已知概念误区',
+      },
+    },
+    buzzword_only: {
+      type: 'noul',
+      instructions: '候选人回答是否只是空泛堆砌技术名词而没有具体解释？',
+      criteria: {
+        false: '给出了具体机制、条件、案例或因果解释',
+        true: '只堆砌技术名词或背诵套话，缺少实质解释与依据',
+      },
+    },
     logic: score('逻辑与因果关系', quality),
     communication: score('表达清晰度', quality),
     fit: score('与岗位及问题的相关性', quality),

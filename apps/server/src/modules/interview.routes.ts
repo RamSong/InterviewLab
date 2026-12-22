@@ -5,7 +5,16 @@ import { CreateInterviewSchema, SubmitAnswerSchema, RevisionSchema } from '@inte
 import type { Store } from '../database/db'
 import { Settings } from '../config/settings'
 import { ensure } from '../errors'
-import { create, view, advance, type Context, type State } from './interview.service'
+import {
+  generateNextGenerativeQuestion,
+  generationSnapshot,
+  installQuestion,
+  create,
+  view,
+  advance,
+  type Context,
+  type State,
+} from './interview.service'
 import { chatCompletionJson } from '../providers/llm'
 import { progress, validateProfile } from './users.routes'
 import { retrieve } from './knowledge.routes'
@@ -122,6 +131,51 @@ export function interviewRoutes(app: FastifyInstance, store: Store, complete?: C
     }
     return ctx
   }
+  function scheduleNextQuestion(owner: string, state: State, ctx: Context) {
+    const version = state.generative?.generationVersion
+    if (version === undefined || state.status === 'completed') return
+    const key = `${state.id}:question:${version}`
+    if (pendingJobs.has(key)) return
+    const snapshot = generationSnapshot(state)
+    const previous = snapshot.turns.at(-1)?.analysis
+    async function run() {
+      const q = await generateNextGenerativeQuestion(
+        snapshot,
+        { ...ctx, debug: undefined },
+        snapshot.cursor,
+        previous?.nextAction,
+        previous?.tone,
+      )
+      while (locks.has(state.id)) await locks.get(state.id)
+      if (!store.db.isOpen) return
+      const latest = store.get<State>('interviews', owner, state.id)
+      const g = latest.generative
+      if (!g || latest.status === 'completed' || g.generationVersion !== version) return
+      if (latest.pending && latest.cursor + 1 === snapshot.cursor) {
+        latest.nextQuestion = q
+        delete g.generationVersion
+        if (!q) latest.pending.analysis.decision = 'finish'
+      } else if (g.questionStatus === 'generating' && latest.cursor === snapshot.cursor) {
+        if (q) installQuestion(latest, q)
+        else {
+          g.questionStatus = 'ready'
+          delete g.generationVersion
+          delete g.bridgePrompt
+          latest.cursor--
+          latest.prompt = latest.queue[latest.cursor].followUps.deep
+          latest.followUp++
+          latest.total = latest.cursor + 1
+        }
+      } else return
+      store.save(owner, latest, latest.version)
+    }
+    pendingJobs.set(
+      key,
+      run()
+        .catch(() => app.log.warn('生成问题未能保存'))
+        .finally(() => pendingJobs.delete(key)),
+    )
+  }
   function response(state: State, ctx: Context, start: number) {
     if (ctx.debug) {
       ctx.debug.serverMs = Math.round(performance.now() - start)
@@ -151,9 +205,13 @@ export function interviewRoutes(app: FastifyInstance, store: Store, complete?: C
     store.create(r.owner, state)
     return response(state, ctx, start)
   })
-  app.get<WithId>('/api/v1/interviews/:id', async (r) =>
-    view(store.get<State>('interviews', r.owner, r.params.id)),
-  )
+  app.get<WithId>('/api/v1/interviews/:id', async (r) => {
+    const state = store.get<State>('interviews', r.owner, r.params.id)
+    const v = state.generative?.generationVersion
+    if (v !== undefined && !pendingJobs.has(`${state.id}:question:${v}`) && state.status === 'in_progress')
+      scheduleNextQuestion(r.owner, state, context(r.owner, state.config.positionId))
+    return view(state)
+  })
   for (const action of ['answer', 'confirm-round', 'finish'] as const) {
     app.post<WithId>(`/api/v1/interviews/:id/${action}`, async (r) => {
       const start = performance.now()
@@ -173,6 +231,12 @@ export function interviewRoutes(app: FastifyInstance, store: Store, complete?: C
         '本轮已处理或正在处理中，请刷新查看进度',
         409,
         'STALE_SESSION',
+      )
+      ensure(
+        action !== 'answer' || state.generative?.questionStatus !== 'generating',
+        '面试官正在组织下一个问题，请稍候',
+        409,
+        'QUESTION_PENDING',
       )
       let release!: () => void
       locks.set(
@@ -196,6 +260,7 @@ export function interviewRoutes(app: FastifyInstance, store: Store, complete?: C
         if (fresh?.analysis.commentaryStatus === 'pending') fresh.analysis.commentaryVersion = state.version
         store.save(r.owner, state, input.version, report)
         if (fresh) enrichCommentary(r.owner, state, ctx)
+        if (state.generative?.generationVersion !== undefined) scheduleNextQuestion(r.owner, state, ctx)
         return response(state, ctx, start)
       } finally {
         locks.delete(id)

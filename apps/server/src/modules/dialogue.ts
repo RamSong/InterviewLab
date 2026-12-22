@@ -279,3 +279,53 @@ export async function closeDialogue(state: State, ctx: Context, question: string
   }
   return response + '\n\n' + signoff
 }
+
+export function composeBridgePrompt(
+  action: NextAction,
+  tone: InterviewerTone,
+  topic?: string,
+  focusTopic?: string,
+) {
+  const tag = (topic || focusTopic || '').match(/[\p{L}\d+#.]{2,12}/u)?.[0]
+  const lead = tone === 'gentle_correct' ? '没关系，' : tone === 'affirm_transition' ? '好的，' : '接下来，'
+  const direction = {
+    probe_why: '我们再聊一下背后的原因。',
+    stress_test: '我们把条件改一改，看看边界。',
+    give_hint: '我们先从一个简单例子入手。',
+    pivot_gracefully: '我们换个角度继续聊。',
+    advance_stage: '我们结合实际情况再往下聊。',
+  }
+  return lead + (tag ? `围绕${tag}，` : '') + direction[action]
+}
+
+export function pickGenerativeFallback(state: State, pool: Question[], focusTopic?: string) {
+  const context = [
+    ...(state.dialogue?.extractedTags ?? []),
+    ...(state.generative?.weakSpots ?? []),
+    state.turns.at(-1)?.answer.slice(0, 200),
+  ]
+    .join(' ')
+    .toLowerCase()
+  const focus = focusTopic?.toLowerCase() ?? ''
+  const words = focus.split(/[^\p{L}\d+#]+/u).filter((w) => w.length > 1)
+  const eligible = pool.filter(
+    (q) =>
+      scorable(q) &&
+      q.positionIds.includes(state.config.positionId) &&
+      !state.askedIds?.includes(q.id) &&
+      !state.queue.some((old) => old.question === q.question),
+  )
+  const phase = state.cursor === 0 ? 'early' : state.cursor === 1 ? 'mid' : 'late'
+  const rank = (q: Question) => {
+    const tags = (q.tags ?? []).map((t) => t.toLowerCase()).filter((t) => t.length > 1)
+    const text = [q.title, q.question, ...tags].join(' ').toLowerCase()
+    return (
+      words.filter((w) => /[a-z]/.test(w) && q.question.toLowerCase().includes(w)).length * 50 +
+      words.filter((w) => text.includes(w)).length * 20 +
+      tags.filter((t) => focus.includes(t)).length * 10 +
+      Math.min(3, tags.filter((t) => context.includes(t)).length) +
+      (q.phase === phase ? 4 : 0)
+    )
+  }
+  return eligible.map((q) => ({ q, score: rank(q) })).sort((a, b) => b.score - a.score)[0]?.q
+}

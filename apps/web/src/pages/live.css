@@ -21,6 +21,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.live-focus-topic { max-width: 30%; display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .live-time { height: 28px; flex-shrink: 0; }
 .live-error {
   display: flex;

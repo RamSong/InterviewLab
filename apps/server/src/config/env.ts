@@ -61,7 +61,7 @@ export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
       baseUrl:
         decisionUrl || (provider === 'ant' && e.DECISION_API_KEY ? 'https://maas-api.antdigital.com/v1' : ''),
       apiKey: e.DECISION_API_KEY || (provider === 'aliyun' ? e.DECISION_KEY || e.DASHSCOPE_API_KEY : ''),
-      model: e.DECISION_MODEL || (provider === 'ant' ? 'lingdt-decision-fast-1.0' : 'decision-model'),
+      model: e.DECISION_MODEL || (provider === 'ant' ? 'lingdt-decision-1.0' : 'decision-model'),
       auth: e.DECISION_AUTH || (provider === 'ant' ? 'bearer' : 'raw'),
     },
     llm: {
