@@ -24,7 +24,7 @@ export type SpeechProvider='tencent'|'aliyun'|'local'|'browser'
 export const RuntimeSettingsSchema=z.object({
  activeProviders:z.object({llm:id.default('default'),decision:id.default('default'),asr:id.default('default'),tts:id.default('default')}).prefault({}),
  debug:z.object({enabled:flag}).prefault({}),
- decision:z.object({provider:decisionProvider.default('aliyun'),auth:auth.default('raw'),useCustom:flag,baseUrl:str.max(1024).default(''),apiKey:key,model:str.max(256).default('decision-model'),timeoutMs:z.int().min(500).max(15000).default(2500)}).prefault({}),
+ decision:z.object({provider:decisionProvider.default('ant'),auth:auth.default('bearer'),useCustom:flag,baseUrl:str.max(1024).default(''),apiKey:key,model:str.max(256).default('lingdt-decision-fast-1.0'),timeoutMs:z.int().min(500).max(15000).default(2500)}).prefault({}),
  llm:z.object({useCustom:flag,baseUrl:str.max(1024).default(''),apiKey:key,model:field,api:z.enum(['chat','responses']).default('chat'),systemPromptExtra:str.max(3000).default(''),timeoutSec:z.int().min(1).max(600).default(45),reasoningEffort:z.enum(['','none','low','medium','high']).default(''),maxOutputTokens:z.int().min(0).max(131072).default(0),maxTokensField:z.enum(['max_tokens','max_completion_tokens']).default('max_tokens')}).prefault({}),
  tencent:z.object({...credentials,useCustom:flag,region:str.regex(/^[a-z0-9-]{1,40}$/).default('ap-beijing')}).prefault({}),
  asr:z.object({...speech,mode:z.enum(['realtime_ws','sentence','browser']).default('realtime_ws'),engineType:z.enum(['16k_zh','16k_en','16k_zh_large']).default('16k_zh'),vadSilenceMs:z.int().min(250).max(2500).default(650),hotwordId:field,hotwordList:str.max(2048).default(''),customizationId:field,replaceTextId:field}).prefault({}),
@@ -57,7 +57,13 @@ export type Knowledge=z.infer<typeof KnowledgeSchema>
 export type Citation=Knowledge & {matchedKeywords:string[];score:number}
 export const QuestionPhaseSchema=z.enum(['early','mid','late'])
 export type QuestionPhase=z.infer<typeof QuestionPhaseSchema>
-export const QuestionSchema=z.object({id,phase:QuestionPhaseSchema.default('mid'),positionIds:z.array(id),stage:str,type:str,difficulty:z.number(),title:str,question:str,knowledgeIds:z.array(id),competencyId:id,competencyByPosition:dict(id),isProjectQuestion:z.boolean().optional(),misconceptions:z.array(str),rubric:z.array(z.object({id,label:str,weight:z.number(),keywords:z.array(str)})),followUps:z.object({shallow:str,deep:str,wrong:str}),sampleAnswers:z.object({excellent:str,shallow:str,wrong:str})})
+export const QuestionCategorySchema=z.enum(['intro','tech','project','scenario','behavioral','closing'])
+export const RubricTemplateSchema=z.enum(['knowledge','engineering','behavioral'])
+export const NextActionSchema=z.enum(['probe_why','stress_test','give_hint','pivot_gracefully','advance_stage'])
+export const InterviewerToneSchema=z.enum(['affirm_transition','gentle_correct','direct_probe'])
+export type NextAction=z.infer<typeof NextActionSchema>
+export type InterviewerTone=z.infer<typeof InterviewerToneSchema>
+export const QuestionSchema=z.object({id,category:QuestionCategorySchema.optional(),tags:z.array(str).default([]).optional(),brief:str.max(80).default('').optional(),isBenchmark:z.boolean().optional(),rubricTemplate:RubricTemplateSchema.optional(),phase:QuestionPhaseSchema.default('mid'),positionIds:z.array(id),stage:str,type:str,difficulty:z.number(),title:str,question:str,knowledgeIds:z.array(id),competencyId:id,competencyByPosition:dict(id),isProjectQuestion:z.boolean().optional(),misconceptions:z.array(str),rubric:z.array(z.object({id,label:str,weight:z.number(),keywords:z.array(str)})),followUps:z.object({shallow:str,deep:str,wrong:str}),sampleAnswers:z.object({excellent:str,shallow:str,wrong:str})})
 export type Question=z.infer<typeof QuestionSchema>
 
 // Files describe one position. The loader adds the legacy API fields on import.
@@ -85,11 +91,11 @@ export const DimensionsSchema=z.object({correctness:score,depth:score,logic:scor
 export type Dimensions=z.infer<typeof DimensionsSchema>
 export const dimensionNames:Record<keyof Dimensions,string>={correctness:'技术准确性',depth:'专业深度',logic:'逻辑结构',communication:'沟通表达',fit:'岗位匹配'}
 export const AnalysisSchema=z.object({dimensions:DimensionsSchema,rubricHits:z.array(str),hasMisconception:z.boolean(),feedback:str.min(1),decision:z.enum(['follow_up','level_up','level_down','coach_hint','next_topic','finish']),decisionReason:str,dynamicFollowUpQuestion:str})
-export type Analysis=z.infer<typeof AnalysisSchema> & {source:'llm'|'rubric';totalScore:number;prevScore?:number;hitLabels:string[];missedLabels:string[];ragHits:Citation[];sampleAnswer:string;misconceptions:string[]}
+export type Analysis=z.infer<typeof AnalysisSchema> & {source:'llm'|'decision'|'rubric';quickScore?:number;buzzwordOnly?:boolean;statusTags?:string[];nextAction?:NextAction;tone?:InterviewerTone;commentaryVersion?:number;commentaryStatus?:'pending'|'ready'|'failed';totalScore:number;prevScore?:number;hitLabels:string[];missedLabels:string[];ragHits:Citation[];sampleAnswer:string;misconceptions:string[]}
 export type Turn={questionId:string;question:string;title:string;answer:string;competencyId:string;analysis:Analysis}
 export type StoredPositionBundle=PositionBundle & {builtin:boolean;updatedAt?:string}
 export const GeneratePositionSchema=z.object({title:str.min(2).max(80),requirements:str.min(4).max(3000)})
-export type DecisionTrace={used:boolean;fallback:boolean;latencyMs:number;modelLatencyMs?:number;chosenId?:string;confidence?:number;phase:QuestionPhase;reason:string}
+export type DecisionTrace={action?:NextAction;tone?:InterviewerTone;quickScore?:number;scoringLatencyMs?:number;candidateCount?:number;used:boolean;fallback:boolean;latencyMs:number;modelLatencyMs?:number;chosenId?:string;confidence?:number;phase:QuestionPhase;reason:string}
 export type ServerDebugMeta={serverMs:number;llmMs?:number;decision?:DecisionTrace;questionMode?:'bank'|'ai';questionSource?:'decision'|'phase-random'|'ai-realtime'|'bank-fallback'}
 export type InterviewSessionDto={dialogue?:{phase:'intro'|'interview'|'questions'|'closing';scoredTurns:number};debugMeta?:ServerDebugMeta;id:string;version:number;config:InterviewConfig;startedAt:string;status:'in_progress'|'completed';current:{questionId:string;question:string;stage:string;index:number;total:number;followUp:number}|null;history:{question:string;answer:string}[];pendingAnswer?:string;coachAnalysis?:Analysis;reportId?:string}
 export type ReportSummary={id:string;date:string;config:InterviewConfig;positionName:string;durationSec:number;overallScore:number;grade:string;dimensions:Dimensions;weakTopics:string[];turnCount:number}

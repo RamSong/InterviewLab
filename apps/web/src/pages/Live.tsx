@@ -156,7 +156,9 @@ function ExpressionCheck({ answer, current }: { answer: string; current: NonNull
 function CoachFeedback({ analysis }: { analysis: Analysis }) {
   const change = analysis.prevScore === undefined ? null : analysis.totalScore - analysis.prevScore
   return <>
-    <div className="live-score-caption">本轮回答分析 · {analysis.source === 'llm' ? 'AI 评估' : '评分规则评估'}</div>
+    <div className="live-score-caption">本轮回答分析 · {analysis.source === 'decision' ? '智能决策评估' : analysis.source === 'llm' ? 'AI 评估' : '评分规则评估'}
+      {analysis.quickScore !== undefined && ` · 快评 ${analysis.quickScore}/3`}</div>
+    <div className="coach-status-tags">{analysis.statusTags?.map(tag => <span key={tag} className="pill" data-tone={/误区|堆砌/.test(tag) ? 'risk' : /清晰|覆盖核心/.test(tag) ? 'good' : 'notice'}>{tag}</span>)}</div>
     <div className="coach-score-big">{analysis.totalScore} <span>/ 100</span>
       {change !== null && <span className="pill tabular">较上版 {change >= 0 ? '+' : ''}{change}</span>}
     </div>
@@ -175,7 +177,10 @@ function CoachFeedback({ analysis }: { analysis: Analysis }) {
       <dt className="live-miss">尚未覆盖</dt>
       <dd>{analysis.missedLabels.join('、') || '核心得分点已全部覆盖'}</dd>
       <dt>表达建议</dt>
-      <dd>{analysis.feedback}</dd>
+      <dd className={analysis.commentaryStatus === 'ready' ? 'coach-commentary-ready' : undefined} aria-live="polite">{analysis.feedback}
+        {analysis.commentaryStatus === 'pending' && <div className="coach-commentary-skeleton" role="status">正在生成详细点评与改进建议…</div>}
+        {analysis.commentaryStatus === 'failed' && <small> 详细点评暂不可用，已保留本轮评分依据。</small>}
+      </dd>
       {analysis.hasMisconception && analysis.misconceptions.length > 0 && <>
         <dt className="live-miss">易错点提醒</dt>
         <dd>{analysis.misconceptions.join('；')}</dd>
@@ -205,6 +210,24 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const coach = config.mode === 'coaching'
   const pending = coach ? session.pendingAnswer : undefined
   const analysis = pending ? session.coachAnalysis : undefined
+  const [expiredVersion, setExpiredVersion] = useState<number>()
+  useEffect(() => {
+    if (!coach || analysis?.commentaryStatus !== 'pending') return
+    const controller = new AbortController()
+    let fetching = false
+    const interval = window.setInterval(async () => {
+      if (fetching || sending.current) return
+      fetching = true
+      try {
+        const latest = await api<InterviewSessionDto>(`/interviews/${session.id}`, undefined, 'GET', controller.signal)
+        if (!controller.signal.aborted && !sending.current && latest.version === session.version && latest.coachAnalysis && latest.coachAnalysis.commentaryStatus !== 'pending') onChange(latest)
+      } catch { /* Keep baseline feedback if the network is unavailable. */ }
+      finally { fetching = false }
+    }, 800)
+    const stop = () => { window.clearInterval(interval); controller.abort() }
+    const deadline = window.setTimeout(() => { stop(); setExpiredVersion(session.version) }, 20000)
+    return () => { stop(); window.clearTimeout(deadline) }
+  }, [coach, analysis?.commentaryStatus, session.id, session.version, onChange])
   const [pane, setPane] = useState<'chat' | 'coach'>(pending ? 'coach' : 'chat')
   const immersive = config.interaction === 'immersive'
   const [retaking, setRetaking] = useState(false)
@@ -552,7 +575,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
             : immersive ? '提交语音后重新评估，下方为上次结果。' : '按 Enter 重新评估，下方为上次结果。'}
         </div>}
         <div className="live-feedback" ref={feedback} tabIndex={0}>
-          {analysis ? <CoachFeedback analysis={analysis} key={session.version} />
+          {analysis ? <CoachFeedback analysis={expiredVersion === session.version && analysis.commentaryStatus === 'pending' ? {...analysis, commentaryStatus:'failed'} : analysis} key={session.version} />
             : busy === 'answer' ? <div className="empty-state" role="status">正在核对回答要点，生成五维评分…</div>
             : <ExpressionCheck answer={answer} current={current} />}
         </div>
