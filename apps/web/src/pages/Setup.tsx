@@ -207,13 +207,17 @@ export function PositionChoices({ controller }: { controller: SetupController })
 }
 
 export function QuestionChoices({ controller }: { controller: SetupController }) {
-  const { questionMode, checkBank, setQuestionMode, checking, probe } = controller
+  const { questionMode, checkBank, setQuestionMode, checking, probe, focusTopic, setFocusTopic, topics } = controller
   return (
     <>
       <div role="group" className="field-group" aria-label="问题模式">
-        <div className="field-label">问题模式</div>
+        <div className="question-heading"><span className="field-label">问题模式</span>
+          <button type="button" className="btn btn-sm" aria-pressed={questionMode === 'ai'} onClick={() => setQuestionMode(questionMode === 'ai' ? 'bank' : 'ai')}>
+            {questionMode === 'ai' ? '已启用生成式' : '启用生成式 AI'}
+          </button>
+        </div>
         <div className="question-options">
-          {(['ai', 'bank'] as const).map((id) => (
+          {(['bank', 'ai'] as const).map((id) => (
             <button
               type="button"
               key={id}
@@ -222,13 +226,19 @@ export function QuestionChoices({ controller }: { controller: SetupController })
               onClick={() => (id === 'bank' ? void checkBank() : setQuestionMode('ai'))}
             >
               <span className="select-card-head">
-                {id === 'ai' ? 'AI 模式' : '题库模式'}
+                {id === 'ai' ? '生成式面试' : '标准题库'}
                 <span className="radio-dot" />
               </span>
-              <span className="row-detail">{id === 'ai' ? '个性定制实时生成' : '接入题库智能决策'}</span>
+              <span className="row-detail">{id === 'ai' ? '结合知识库与回答动态出题' : '按岗位和阶段智能选题'}</span>
             </button>
           ))}
         </div>
+        {questionMode === 'ai' && <div className="topic-picker">
+          <label className="field-group"><span className="field-label">聚焦主题（可选）</span>
+            <input className="input-field" maxLength={120} value={focusTopic} onChange={e=>setFocusTopic(e.target.value)} placeholder="留空时根据岗位和回答调整方向" />
+          </label>
+          <div>{topics.map(topic=><button key={topic} type="button" className="btn btn-sm" aria-pressed={focusTopic===topic} onClick={()=>setFocusTopic(focusTopic===topic?'':topic)}>{topic}</button>)}</div>
+        </div>}
         {questionMode === 'bank' && (
           <div role="status" className="row-detail">
             {checking ? '正在检测智能决策模型…' : probe || '按阶段选题，点击检测决策服务。不可用时随机抽题。'}

@@ -18,7 +18,7 @@ export function trace(path:string,ms:number,data?:{debugMeta?:ServerDebugMeta;el
  const d=data?.debugMeta,decision=d?.decision
  const metrics={...state.metrics,'API 往返':`${ms} ms`}
  const extra:Record<string,string>={}
- if(d){extra['服务端']=`${d.serverMs} ms`;if(d.llmMs!==undefined)extra['模型生成 / 评估']=`${d.llmMs} ms`;if(d.questionSource)extra['题目来源']=({'decision':'智能决策','phase-random':'阶段题库','ai-realtime':'AI 实时生成','bank-fallback':'AI 降级至题库'})[d.questionSource]}
+ if(d){extra['服务端']=`${d.serverMs} ms`;if(d.llmMs!==undefined)extra['模型生成 / 评估']=`${d.llmMs} ms`;if(d.questionSource)extra['题目来源']=({'decision':'智能决策','phase-random':'阶段题库','ai-realtime':'AI 实时生成','ai-generative':'生成式出题','bank-fallback':'AI 降级至题库'})[d.questionSource]}
  if(decision)extra['选题']=`${decision.phase} · ${decision.reason} · ${decision.latencyMs} ms${decision.confidence===undefined?'':` · ${(decision.confidence*100).toFixed(1)}%`}`
  if(path==='/decision/probe')extra['决策探测']=`${data?.ok?'就绪':'不可用'} · ${data?.latencyMs??ms} ms`
  if(path==='/positions/generate')extra['岗位生成']=`${data?.elapsedMs??ms} ms`

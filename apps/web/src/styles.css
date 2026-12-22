@@ -1533,6 +1533,11 @@ div.library-item { display: flex; align-items: flex-start; gap: 12px; }
 @container (max-width:480px){.setup-options .position-grid{grid-template-columns:minmax(0,1fr)}}
 .other-position {justify-content:center;background:var(--bg-canvas);border-style:dashed;min-width:0}
 .other-position.selected {border-style:solid}
+.question-heading,.topic-picker > div {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.question-heading {justify-content:space-between}
+.question-heading .field-label {margin:0}
+.topic-picker .field-group {margin:8px 0}
+.topic-picker .btn[aria-pressed=true],.question-heading .btn[aria-pressed=true] {background:var(--ink-primary);color:var(--ink-inverse)}
 .question-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:8px}
 .question-options .select-card {padding:11px 12px;gap:0;min-width:0}
 .position-modal {width:min(850px,94vw);max-width:100%;max-height:92dvh;color:var(--text);border:1px solid var(--border);padding:0;background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-modal);overflow:hidden;container-type:inline-size}

@@ -36,7 +36,7 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : '操作失败，请重试。'
 }
 
-function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boolean, setError: (text: string) => void, roleVoice?:number) {
+function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boolean, setError: (text: string) => void, roleVoice?:number, generating=false, version=0) {
   const [speaking, setSpeaking] = useState(false)
   const [mic, setMic] = useState<MicState>('idle')
   const recorder = useRef<Awaited<ReturnType<typeof record>> | null>(null)
@@ -44,7 +44,11 @@ function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boole
   const recordingId = useRef(0)
   const playbackId = useRef(0)
 
+  const bridge = useRef<{version:number; playback:Promise<void>} | null>(null)
+  const mutedVersion = useRef<number | null>(null)
   const silence = useCallback(() => {
+    if(bridge.current) mutedVersion.current=bridge.current.version
+    bridge.current=null
     playbackId.current++
     stopSpeech()
     setSpeaking(false)
@@ -65,15 +69,28 @@ function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boole
   }, [prompt, settings, setError, roleVoice])
 
   useEffect(() => {
-    if (autoSpeak && settings.tts.enabled && prompt) void speak()
-    else setSpeaking(false)
-    return () => {
-      playbackId.current++
-      stopSpeech()
+    if (!autoSpeak || !settings.tts.enabled || !prompt) { silence(); return }
+    if (mutedVersion.current === version) return
+    if (generating) {
+      if (bridge.current?.version !== version) bridge.current = {version, playback:speak()}
+      return
     }
-  }, [autoSpeak, settings.tts.enabled, prompt, speak])
+    const previous=bridge.current
+    if(previous?.version===version){
+      let cancelled=false
+      void previous.playback.then(()=>{
+        if(!cancelled && bridge.current===previous){bridge.current=null; void speak()}
+      })
+      return ()=>{cancelled=true}
+    }
+    bridge.current=null
+    void speak()
+  }, [autoSpeak, settings.tts.enabled, prompt, speak, generating, version, silence])
 
   useEffect(() => () => {
+    bridge.current=null
+    playbackId.current++
+    stopSpeech()
     recordingId.current++
     recorder.current?.cancel()
   }, [])
@@ -156,7 +173,9 @@ function ExpressionCheck({ answer, current }: { answer: string; current: NonNull
 function CoachFeedback({ analysis }: { analysis: Analysis }) {
   const change = analysis.prevScore === undefined ? null : analysis.totalScore - analysis.prevScore
   return <>
-    <div className="live-score-caption">本轮回答分析 · {analysis.source === 'llm' ? 'AI 评估' : '评分规则评估'}</div>
+    <div className="live-score-caption">本轮回答分析 · {analysis.source === 'decision' ? '智能决策评估' : analysis.source === 'llm' ? 'AI 评估' : '评分规则评估'}
+      {analysis.quickScore !== undefined && ` · 快评 ${analysis.quickScore}/3`}</div>
+    <div className="coach-status-tags">{analysis.statusTags?.map(tag => <span key={tag} className="pill" data-tone={/误区|堆砌/.test(tag) ? 'risk' : /清晰|覆盖核心/.test(tag) ? 'good' : 'notice'}>{tag}</span>)}</div>
     <div className="coach-score-big">{analysis.totalScore} <span>/ 100</span>
       {change !== null && <span className="pill tabular">较上版 {change >= 0 ? '+' : ''}{change}</span>}
     </div>
@@ -175,7 +194,10 @@ function CoachFeedback({ analysis }: { analysis: Analysis }) {
       <dt className="live-miss">尚未覆盖</dt>
       <dd>{analysis.missedLabels.join('、') || '核心得分点已全部覆盖'}</dd>
       <dt>表达建议</dt>
-      <dd>{analysis.feedback}</dd>
+      <dd className={analysis.commentaryStatus === 'ready' ? 'coach-commentary-ready' : undefined} aria-live="polite">{analysis.feedback}
+        {analysis.commentaryStatus === 'pending' && <div className="coach-commentary-skeleton" role="status">正在生成详细点评与改进建议…</div>}
+        {analysis.commentaryStatus === 'failed' && <small> 详细点评暂不可用，已保留本轮评分依据。</small>}
+      </dd>
       {analysis.hasMisconception && analysis.misconceptions.length > 0 && <>
         <dt className="live-miss">易错点提醒</dt>
         <dd>{analysis.misconceptions.join('；')}</dd>
@@ -205,6 +227,24 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const coach = config.mode === 'coaching'
   const pending = coach ? session.pendingAnswer : undefined
   const analysis = pending ? session.coachAnalysis : undefined
+  const [expiredVersion, setExpiredVersion] = useState<number>()
+  useEffect(() => {
+    if (!coach || analysis?.commentaryStatus !== 'pending') return
+    const controller = new AbortController()
+    let fetching = false
+    const interval = window.setInterval(async () => {
+      if (fetching || sending.current) return
+      fetching = true
+      try {
+        const latest = await api<InterviewSessionDto>(`/interviews/${session.id}`, undefined, 'GET', controller.signal)
+        if (!controller.signal.aborted && !sending.current && latest.version === session.version && latest.coachAnalysis && latest.coachAnalysis.commentaryStatus !== 'pending') onChange(latest)
+      } catch { /* Keep baseline feedback if the network is unavailable. */ }
+      finally { fetching = false }
+    }, 800)
+    const stop = () => { window.clearInterval(interval); controller.abort() }
+    const deadline = window.setTimeout(() => { stop(); setExpiredVersion(session.version) }, 20000)
+    return () => { stop(); window.clearTimeout(deadline) }
+  }, [coach, analysis?.commentaryStatus, session.id, session.version, onChange])
   const [pane, setPane] = useState<'chat' | 'coach'>(pending ? 'coach' : 'chat')
   const immersive = config.interaction === 'immersive'
   const [retaking, setRetaking] = useState(false)
@@ -216,7 +256,8 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<Action | null>(null)
   const [error, setError] = useState('')
-  const audio = useAudio(settings, current?.question ?? '', !pending && (immersive || settings.tts.autoPlay), setError, meta.interviewers[config.interviewerId]?.voiceType)
+  const generating = current?.questionStatus === 'generating'
+  const audio = useAudio(settings, current?.bridgePrompt ?? current?.question ?? '', !pending && (immersive || settings.tts.autoPlay), setError, meta.interviewers[config.interviewerId]?.voiceType, generating, session.version)
   const recording = audio.mic !== 'idle'
   const input = useRef<HTMLTextAreaElement>(null)
   const transcript = useRef<HTMLDivElement>(null)
@@ -228,6 +269,25 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const locked = Boolean(busy) || recording
   const dirty = Boolean(answer && answer !== pending)
   const sending = useRef(false)
+  const [retry, setRetry] = useState(0)
+  const [timedOut, setTimedOut] = useState(false)
+  useEffect(()=>{
+    if(!generating)return
+    const controller=new AbortController()
+    let fetching=false
+    const interval=window.setInterval(async()=>{
+      if(fetching||sending.current)return
+      fetching=true
+      try{
+        const latest=await api<InterviewSessionDto>(`/interviews/${session.id}`,undefined,'GET',controller.signal)
+        if(!controller.signal.aborted&&!sending.current&&latest.version===session.version&&latest.current?.questionStatus==='ready')onChange(latest)
+      }catch{ /* Retry a transient network failure until the deadline. */ }
+      finally{fetching=false}
+    },500)
+    const stop=()=>{window.clearInterval(interval);controller.abort()}
+    const timeout=window.setTimeout(()=>{stop();setTimedOut(true)},30000)
+    return ()=>{stop();window.clearTimeout(timeout)}
+  },[generating,session.id,session.version,onChange,retry])
   const phase = session.dialogue?.phase
   const closing = phase === 'closing'
   const asking = phase === 'questions'
@@ -263,7 +323,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   async function submit(action: Action, spoken?: string) {
     if (sending.current || busy || (recording && spoken === undefined)) return
     const response = spoken ?? answer
-    if (action === 'answer' && (!response || response.length > 6000 || (!immersive && !dirty && spoken === undefined))) return
+    if (action === 'answer' && (generating || !response || response.length > 6000 || (!immersive && !dirty && spoken === undefined))) return
     if (action === 'finish' && dirty && !window.confirm('结束后仅评估已提交的回答，未发送的内容将丢失。确定结束吗？')) return
     sending.current = true
     audio.silence()
@@ -331,7 +391,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     </button>}
   </div>
   const reading = audio.speaking ? '停止朗读' : '朗读问题'
-  const status = busy === 'finish' ? '正在生成报告…' : busy === 'answer' && coach ? 'AI 教练正在分析你的回答…'
+  const status = generating && !busy ? '面试官正在结合你的回答组织问题…' : busy === 'finish' ? '正在生成报告…' : busy === 'answer' && coach ? 'AI 教练正在分析你的回答…'
     : busy ? '面试官正在思考…' : audio.speaking ? '正在播报…' : closing ? '面试已结束' : recording ? micStatus : asking ? '等待你的提问' : '正在等待你的回答'
   const coachStatus = busy === 'answer' ? '正在实时诊断…'
     : busy === 'finish' ? '正在生成报告…' : busy ? '正在确认本轮…'
@@ -339,7 +399,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
     : retaking ? '等待重新作答' : analysis ? '当轮已诊断'
     : answer ? `实时输入 · ${answer.length} 字` : '等待作答'
   const coachDot = busy ? 'amber' : recording || dirty || analysis ? '' : 'muted'
-  const micDisabled = Boolean(busy) || (audio.speaking && !settings.tts.autoInterrupt)
+  const micDisabled = generating || Boolean(busy) || (audio.speaking && !settings.tts.autoInterrupt)
   function dictate() {
     // Each ASR update replaces the transcript of this recording only.
     const base = draft
@@ -351,7 +411,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   const voice = inputMode === 'voice'
   const draftField = <textarea className={voice ? 'composer-textarea voice-dock-editor' : 'composer-textarea'}
       onFocus={() => setEditingVoice(voice)} onBlur={() => setEditingVoice(false)}
-      ref={input} value={draft} aria-label={voice ? '语音转写内容（可修改）' : '我的回答'} readOnly={locked}
+      ref={input} value={draft} aria-label={voice ? '语音转写内容（可修改）' : '我的回答'} readOnly={locked || generating}
       placeholder={voice ? '可直接修改转写内容…' : pending ? '修改并重新提交本轮回答…' : asking ? '想了解岗位职责、技术要求或团队协作？' : phase === 'intro' ? '介绍一下你自己和你参与过的项目…' : '输入你的回答…'}
       onKeyDown={event => {
         if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
@@ -364,7 +424,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
   </div>
   const editor = <form className="composer-box" onSubmit={event => { event.preventDefault(); void submit('answer') }}>
     {draftField}
-    {codeOpen && <textarea value={code} className="composer-code" aria-label="附带代码" readOnly={locked}
+    {codeOpen && <textarea value={code} className="composer-code" aria-label="附带代码" readOnly={locked || generating}
       placeholder="补充伪代码或架构要点…" onChange={event => setCode(event.target.value)} />}
     {limit}
     <div className="composer-bar">
@@ -380,7 +440,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
         onClick={() => setCodeOpen(!codeOpen)}><Code2 />{code && !codeOpen && '已附代码'}</button>}
       <div className="composer-send-group">
         <span className="composer-shortcut">Shift + Enter 换行</span>
-        <button type="submit" className="btn btn-sm btn-primary live-send" disabled={locked || !dirty || oversized}>
+        <button type="submit" className="btn btn-sm btn-primary live-send" disabled={generating || locked || !dirty || oversized}>
           <ArrowUp />{busy === 'answer' ? '提交中…' : pending ? '重新评估本轮' : coach ? '发送回答' : asking ? '提问' : '发送'}
         </button>
       </div>
@@ -423,7 +483,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
 
   const reviewing = Boolean(pending && !retaking)
   const narration = closing ? status : audio.speaking ? '面试官正在语音提问…'
-    : busy || recording ? status
+    : busy || recording || generating ? status
     : reviewing ? '本轮已评估，可以确认或重新语音作答。'
     : retaking ? '请重新语音作答，提交后会重新评估本轮。'
     : '点击麦克风开始回答，说完后点击提交。'
@@ -489,10 +549,12 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
         <ArrowLeft /><span>返回工作台</span>
       </button>
       <h1>{meta.positions[config.positionId]?.shortName} · {coach ? '实时指导' : '完整模拟'}</h1>
+      {config.questionMode==='ai' && config.focusTopic && <span className="pill live-focus-topic" title={config.focusTopic}>聚焦 · {config.focusTopic}</span>}
       <Timer startedAt={session.startedAt} />
       <button disabled={locked || !canFinish} className="btn btn-sm btn-danger-outline" onClick={() => void submit('finish')}
         title={canFinish ? '结束并生成评估报告' : '提交至少一轮回答后可生成报告'}>{closing ? '查看报告' : '结束'}</button>
     </header>
+    {generating && timedOut && <div className="live-error" role="alert">暂时无法获取新问题。<button className="btn btn-sm" onClick={()=>{setTimedOut(false);setRetry(n=>n+1)}}>重试</button></div>}
     {error && <div className="live-error" role="alert">{error}
       <button className="btn btn-sm btn-ghost" aria-label="关闭提示" onClick={() => setError('')}><X /></button>
     </div>}
@@ -536,7 +598,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
           </button>}
         </div>
         <div className={coach ? 'coach-composer' : undefined}>
-          {coach && !voice && (busy || recording) && <div className="live-status" role="status">{status}</div>}
+          {coach && !voice && (busy || recording || generating) && <div className="live-status" role="status">{status}</div>}
           {(closing || asking) && closingActions}
           {!closing && (voice ? voiceDock : editor)}
         </div>
@@ -552,7 +614,7 @@ function Studio({ session, meta, settings, onChange, onExit }: LiveProps) {
             : immersive ? '提交语音后重新评估，下方为上次结果。' : '按 Enter 重新评估，下方为上次结果。'}
         </div>}
         <div className="live-feedback" ref={feedback} tabIndex={0}>
-          {analysis ? <CoachFeedback analysis={analysis} key={session.version} />
+          {analysis ? <CoachFeedback analysis={expiredVersion === session.version && analysis.commentaryStatus === 'pending' ? {...analysis, commentaryStatus:'failed'} : analysis} key={session.version} />
             : busy === 'answer' ? <div className="empty-state" role="status">正在核对回答要点，生成五维评分…</div>
             : <ExpressionCheck answer={answer} current={current} />}
         </div>
