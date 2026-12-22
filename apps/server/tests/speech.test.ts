@@ -255,3 +255,50 @@ test('ASR times out if the upstream never confirms end of recording', async (t) 
   assert.equal(cloud.readyState, WebSocket.CLOSED)
   assert.equal(client.readyState, WebSocket.CLOSED)
 })
+
+
+test('Paraformer, local WS and CosyVoice exchange task frames and drain binary audio',async t=>{
+ const {Settings}=await import('../src/config/settings')
+ const {Store}=await import('../src/database/db')
+ const {loadEnv}=await import('../src/config/env')
+ const {attachAliyunAsrWebSocket,attachLocalAsrWebSocket,synthesizeAliyunTts}=await import('../src/providers/speech-providers')
+ const store=new Store(loadEnv(process.cwd(),{DATABASE_PATH:':memory:',ALIYUN_API_KEY:'test',ALIYUN_WORKSPACE_ID:'ws-example',LOCAL_ASR_WS_URL:'ws://127.0.0.1:9999/asr'}))
+ t.after(()=>store.db.close());const c=new Settings(store,'a').effective()
+ const client=new OfflineSocket(),cloud=new OfflineSocket()
+ attachAliyunAsrWebSocket(client.socket(),c.asr,(url,options)=>{
+  assert.equal(url,'wss://ws-example.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference');assert.equal(options.headers?.Authorization,'Bearer test');return cloud.socket()
+ })
+ cloud.emit('open');const run=cloud.messages()[0];assert.equal(run.payload.task,'asr');assert.equal(run.payload.parameters.sample_rate,16000)
+ const event=(event:string,text='',sentence_end=false)=>cloud.receive({header:{task_id:run.header.task_id,event},payload:{output:{sentence:{text,sentence_end}}}})
+ event('task-started');client.receive(Buffer.alloc(1920));assert.equal((cloud.sent[1] as Buffer).length,1920)
+ event('result-generated','你');event('result-generated','你好',true);event('result-generated','世界',true)
+ client.receive({type:'end'});assert.equal(JSON.parse(String(cloud.sent[2])).header.action,'finish-task');event('task-finished')
+ assert.deepEqual(client.messages().at(-1),{type:'final',text:'你好世界'})
+ const local=new OfflineSocket(),front=new OfflineSocket()
+ attachLocalAsrWebSocket(front.socket(),{...c.asr,provider:'local',apiKey:''},()=>local.socket());local.emit('open')
+ assert.equal(local.messages()[0].type,'start');front.receive({type:'end'});local.receive({type:'final',text:'本地'})
+ assert.equal(front.messages().at(-1).text,'本地')
+ const ttsSocket=new OfflineSocket();const pending=synthesizeAliyunTts('你好',c.tts,()=>ttsSocket.socket());ttsSocket.emit('open')
+ const task_id=ttsSocket.messages()[0].header.task_id
+ ttsSocket.receive({header:{task_id,event:'task-started'}})
+ assert.deepEqual(ttsSocket.messages().map(m=>m.header.action),['run-task','continue-task','finish-task'])
+ ttsSocket.receive(Buffer.from('a'));ttsSocket.receive(Buffer.from('b'));ttsSocket.receive({header:{task_id,event:'task-finished'}})
+ assert.equal((await pending).audioBase64,Buffer.from('ab').toString('base64'))
+})
+
+test('local OpenAI compatible speech endpoints receive multipart audio and JSON synthesis',async t=>{
+ const {createServer}=await import('node:http')
+ const {Settings}=await import('../src/config/settings');const {Store}=await import('../src/database/db');const {loadEnv}=await import('../src/config/env')
+ const {recognizeLocalSentence,synthesizeLocalTts}=await import('../src/providers/speech-providers')
+ const requests:{path:string;body:string}[]=[]
+ const server=createServer(async(req,res)=>{
+  let body='';for await(const part of req)body+=part
+  requests.push({path:req.url!,body});if(req.url?.endsWith('speech')){res.setHeader('content-type','audio/mpeg');res.end('voice')}else res.end(JSON.stringify({text:'你好'}))
+ })
+ await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>{server.closeAllConnections();server.close()})
+ const addr=server.address();assert.ok(addr&&typeof addr==='object')
+ const store=new Store(loadEnv(process.cwd(),{DATABASE_PATH:':memory:',LOCAL_AUDIO_BASE_URL:`http://127.0.0.1:${addr.port}/v1`,LOCAL_ASR_MODEL:'asr',LOCAL_TTS_MODEL:'tts',LOCAL_TTS_VOICE:'test'}));t.after(()=>store.db.close())
+ const c=new Settings(store,'a').effective();assert.equal(c.asr.transport,'sentence')
+ assert.equal(await recognizeLocalSentence('YWI=','pcm',c.asr),'你好');assert.equal((await synthesizeLocalTts('hello',c.tts)).audioBase64,Buffer.from('voice').toString('base64'))
+ assert.equal(requests[0].path,'/v1/audio/transcriptions');assert.match(requests[0].body,/name="file"/);assert.equal(requests[1].path,'/v1/audio/speech');assert.equal(JSON.parse(requests[1].body).input,'hello')
+})

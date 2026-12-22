@@ -2,7 +2,7 @@ import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import { createHash, randomBytes } from 'node:crypto'
-import { RuntimeSettingsSchema } from '@interviewlab/shared'
+import { RuntimeSettingsSchema, type SpeechProvider } from '@interviewlab/shared'
 
 // Both pnpm start and the standalone runtime start in their own project root.
 export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
@@ -19,18 +19,48 @@ export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
   const secretId = e.TENCENT_SECRET_ID || e.TENCENTCLOUD_SECRET_ID || ''
   const secretKey = e.TENCENT_SECRET_KEY || e.TENCENTCLOUD_SECRET_KEY || ''
   const hasTencent = Boolean(secretId.trim() && secretKey.trim())
+  const decisionUrl =
+    e.DECISION_BASE_URL || e.DECISION_OPENAIURL || (host ? `https://${host}/compatible-mode/v1` : '')
+  const ant = URL.canParse(decisionUrl) && /(^|\.)antdigital\.com$/i.test(new URL(decisionUrl).hostname)
+  const provider = e.DECISION_PROVIDER || (ant ? 'ant' : 'aliyun')
+  const aliyun = {
+    workspaceId: e.ALIYUN_WORKSPACE_ID || '',
+    apiKey: e.ALIYUN_API_KEY || '',
+    asrModel: e.ALIYUN_ASR_MODEL || 'paraformer-realtime-v2',
+    ttsModel: e.ALIYUN_TTS_MODEL || 'cosyvoice-v3-flash',
+    ttsVoice: e.ALIYUN_TTS_VOICE || 'longxiaochun_v2',
+  }
+  const localAudio = {
+    asrWsUrl: e.LOCAL_ASR_WS_URL || '',
+    baseUrl: e.LOCAL_AUDIO_BASE_URL || '',
+    asrModel: e.LOCAL_ASR_MODEL || '',
+    ttsModel: e.LOCAL_TTS_MODEL || '',
+    ttsVoice: e.LOCAL_TTS_VOICE || '',
+  }
+  function choose(value: string | undefined, local: boolean): SpeechProvider {
+    if (value === 'tencent' || value === 'aliyun' || value === 'local' || value === 'browser') return value
+    return hasTencent ? 'tencent' : aliyun.apiKey ? 'aliyun' : local ? 'local' : 'browser'
+  }
+  const asrProvider = choose(
+    e.ASR_PROVIDER || (e.ASR_MODE === 'browser' ? 'browser' : undefined),
+    !!(localAudio.asrWsUrl || localAudio.baseUrl),
+  )
+  const ttsProvider = choose(e.TTS_PROVIDER || e.TTS_MODE, !!localAudio.baseUrl)
+  const asrTransport: 'sentence' | 'realtime' =
+    asrProvider !== 'aliyun' &&
+    (e.ASR_MODE === 'sentence' || (asrProvider === 'local' && !localAudio.asrWsUrl))
+      ? 'sentence'
+      : 'realtime'
   const asrMode =
-    e.ASR_MODE === 'realtime_ws' || e.ASR_MODE === 'sentence' || e.ASR_MODE === 'browser'
-      ? e.ASR_MODE
-      : hasTencent
-        ? 'realtime_ws'
-        : 'browser'
-  const ttsMode =
-    e.TTS_MODE === 'tencent' || e.TTS_MODE === 'browser' ? e.TTS_MODE : hasTencent ? 'tencent' : 'browser'
+    asrProvider === 'browser' ? 'browser' : asrTransport === 'sentence' ? 'sentence' : 'realtime_ws'
+  const ttsMode = ttsProvider === 'browser' ? 'browser' : 'tencent'
   const defaults = RuntimeSettingsSchema.parse({
     decision: {
-      baseUrl: e.DECISION_OPENAIURL || (host ? 'https://' + host + '/compatible-mode/v1' : ''),
-      apiKey: e.DECISION_KEY || e.DASHSCOPE_API_KEY,
+      provider,
+      baseUrl: decisionUrl,
+      apiKey: e.DECISION_API_KEY || (provider === 'aliyun' ? e.DECISION_KEY || e.DASHSCOPE_API_KEY : ''),
+      model: e.DECISION_MODEL || (provider === 'ant' ? 'lingdt-decision-fast-1.0' : 'decision-model'),
+      auth: e.DECISION_AUTH || (provider === 'ant' ? 'bearer' : 'raw'),
     },
     llm: {
       baseUrl: e.LLM_BASE_URL || e.INTERVIEWLAB_LLM_BASE_URL,
@@ -60,6 +90,15 @@ export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
   if (secret.length < 32) throw new Error('请使用至少 32 位 SESSION_SECRET，或留空自动生成')
   return {
     defaults,
+    aliyun,
+    localAudio,
+    speechDefaults: { asrProvider, asrTransport, ttsProvider },
+    trustedBases: [
+      defaults.llm.baseUrl,
+      defaults.decision.baseUrl,
+      localAudio.baseUrl,
+      localAudio.asrWsUrl,
+    ].filter(Boolean),
     db,
     port,
     host: e.HOST || '127.0.0.1',

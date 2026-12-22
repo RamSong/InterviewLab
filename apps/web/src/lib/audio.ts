@@ -26,10 +26,12 @@ export function hasTencentSpeechCreds(s: PublicSettingsView, target: 'asr' | 'tt
 }
 
 export function effectiveAsrMode(s: PublicSettingsView) {
+  if(s.activeAsrProvider)return s.activeAsrProvider==='browser'?'browser':s.activeAsrTransport==='sentence'?'sentence':'realtime_ws'
   return s.asr.mode === 'browser' || !hasTencentSpeechCreds(s, 'asr') ? 'browser' : s.asr.mode
 }
 
 export function effectiveTtsMode(s: PublicSettingsView) {
+  if(s.activeTtsProvider)return s.activeTtsProvider==='browser'?'browser':'tencent'
   return s.tts.mode === 'browser' || !hasTencentSpeechCreds(s, 'tts') ? 'browser' : 'tencent'
 }
 
@@ -42,11 +44,14 @@ export function stopSpeech(): void {
       (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel()
 }
 
+// Only send per-call preferences. Profile IDs and credentials are resolved on the server.
+function speechPrefs({asr,tts}:PublicSettingsView){return {asr,tts}}
+
 async function playSegments(text:string,settings:PublicSettingsView,signal:AbortSignal){
   const end=text.length>45?text.search(/[。！？!?]/u):-1
   const parts=end>=0&&text.slice(end+1).trim()?[text.slice(0,end+1),text.slice(end+1)]:[text]
   const start=debugging()?performance.now():0
-  const requests=parts.map((part,i)=>api<{segments:string[];mimeType:string;voiceType:number;sampleRate:number;elapsedMs:number}>('/speech/tts',{text:part,settings},'POST',signal).then(data=>{
+  const requests=parts.map((part,i)=>api<{segments:string[];mimeType:string;voiceType:number;sampleRate:number;elapsedMs:number}>('/speech/tts',{text:part,settings:speechPrefs(settings)},'POST',signal).then(data=>{
     if(i===0&&start&&!signal.aborted)metric('TTS 首包',Math.round(performance.now()-start)+' ms · 合成 '+data.elapsedMs+' ms · '+data.voiceType+' / '+data.sampleRate+' Hz · '+Math.floor(data.segments.reduce((n,s)=>n+s.length,0)*.75)+' B')
     return {data}
   },(error:unknown)=>({error})))
@@ -64,7 +69,7 @@ async function playSegments(text:string,settings:PublicSettingsView,signal:Abort
     if(signal.aborted)return
     if('error' in result)throw result.error
     const {segments,mimeType}=result.data
-    if(!segments.length)throw new Error('腾讯云未返回语音')
+    if(!segments.length)throw new Error('语音服务未返回音频')
     for (const segment of segments) {
     if (signal.aborted) return
     const bytes = Uint8Array.from(atob(segment), (char) => char.charCodeAt(0))
@@ -229,7 +234,7 @@ export async function record(
     const { text } = await api<{ text: string }>('/speech/asr', {
       audioBase64: waveBase64(chunks, size),
       format: 'wav',
-      settings,
+      settings:speechPrefs(settings),
     })
     if (ended) return
     if (text) onText(text)
@@ -246,7 +251,7 @@ export async function record(
       else stream=media
     })
     async function connect(){
-      if(asr.mode!=='realtime_ws')return
+      if(effectiveAsrMode(settings)!=='realtime_ws')return
       const url=new URL('/ws/v1/asr',location.href)
       url.protocol=location.protocol==='https:'?'wss:':'ws:'
       socket=new WebSocket(url)

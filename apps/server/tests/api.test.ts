@@ -392,3 +392,71 @@ test('zero-env startup defaults to browser speech, random role questions, and lo
     assert.ok(report.overallScore >= 0 && report.overallScore <= 100)
   }
 })
+
+
+test('provider environment prioritizes standard names, preserves legacy aliases and exact local addresses',async()=>{
+ const {checkWsUrl,checkBase}=await import('../src/providers/llm')
+ const load=(vars:NodeJS.ProcessEnv)=>loadEnv(process.cwd(),{DATABASE_PATH:':memory:',...vars})
+ const legacy=load({DECISON_APIHOST:'example.org',DECISION_KEY:'old',TTS_MODE:'browser',ASR_MODE:'browser'})
+ assert.equal(legacy.defaults.decision.baseUrl,'https://example.org/compatible-mode/v1')
+ assert.equal(legacy.defaults.decision.apiKey,'old')
+ const e=load({DECISION_BASE_URL:'https://maas-api.antdigital.com/v1',DECISION_API_KEY:'new',DECISION_KEY:'old',DECISION_OPENAIURL:'https://example.org',LOCAL_ASR_WS_URL:'ws://127.0.0.1:8999/asr',LOCAL_AUDIO_BASE_URL:'http://127.0.0.1:8999/v1',ASR_PROVIDER:'local',ASR_MODE:'realtime',TTS_PROVIDER:'aliyun',ALIYUN_API_KEY:'speech'})
+ assert.equal(e.defaults.decision.apiKey,'new');assert.equal(e.defaults.decision.provider,'ant');assert.equal(e.defaults.decision.auth,'bearer')
+ assert.equal(e.defaults.decision.model,'lingdt-decision-fast-1.0')
+ assert.equal(e.speechDefaults.asrProvider,'local');assert.equal(e.speechDefaults.ttsProvider,'aliyun')
+ assert.equal(checkWsUrl(e.localAudio.asrWsUrl,e.trustedBases),e.localAudio.asrWsUrl)
+ assert.equal(checkBase(e.localAudio.baseUrl,e.trustedBases),e.localAudio.baseUrl)
+ assert.throws(()=>checkWsUrl('ws://127.0.0.1:8999/other',e.trustedBases))
+ assert.throws(()=>checkBase('https://127.0.0.1:8999/v1',e.trustedBases))
+ assert.throws(()=>checkWsUrl('wss://name:secret@example.org/ws',e.trustedBases))
+})
+
+test('provider CRUD isolates owners, masks secrets and resets only deleted active pointers',async t=>{
+ const app=await buildApp(env());t.after(()=>app.close());const {call}=client(app),other=client(app)
+ const path='/settings/providers',input={kind:'llm',name:'个人',apiKey:'sensitive-key',model:'m',baseUrl:'https://example.org/v1',activate:true}
+ const created=await call(path,input),p=created.profiles[0]
+ assert.equal(p.apiKey,MASK);assert.equal(created.activeProviders.llm,p.id)
+ assert.ok(!JSON.stringify(created).includes(input.apiKey));assert.equal((await other.call('/settings')).profiles.length,0)
+ await other.call(path+'/'+p.id,undefined,404,'DELETE');await other.call(path+'/activate',{kind:'llm',id:p.id},400)
+ await call(path+'/activate',{kind:'asr',id:p.id},400);await call(path+'/activate',{kind:'llm',id:'browser'},400)
+ await call(path+'/default',input,404,'PUT');await call(path+'/default',undefined,404,'DELETE')
+ await call(path+'/'+p.id,{...p,baseUrl:'https://different.example/v1'},400,'PUT')
+ const edited=await call(path+'/'+p.id,{...p,model:'changed'},200,'PUT');assert.equal(edited.profiles[0].model,'changed')
+ for(const kind of ['asr','tts']){
+  const local=await call(path+'/activate',{kind,id:'browser'})
+  assert.equal(local.activeProviders[kind],'browser');assert.equal(local.activeProviders.llm,p.id)
+ }
+ const d=await call(path+'/activate',{kind:'llm',id:'default'});assert.equal(d.profiles.length,1)
+ await call(path+'/activate',{kind:'llm',id:p.id})
+ const removed=await call(path+'/'+p.id,undefined,200,'DELETE');assert.equal(removed.activeProviders.llm,'default');assert.equal(removed.activeProviders.tts,'browser')
+ assert.equal(removed.profiles.length,0)
+})
+
+test('encrypted profiles survive restart and cached settings never share mutable credentials',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'il-profile-'))
+ const e=loadEnv(process.cwd(),{DATA_DIR:dir});let store=new Store(e);store.profile('a')
+ t.after(()=>{if(store.db.isOpen)store.db.close();rmSync(dir,{recursive:true,force:true})})
+ const prefs=new Settings(store,'a'),second=new Settings(store,'a')
+ assert.equal(second.effective().tts.provider,'browser')
+ const value=prefs.saveProfile({kind:'tts',provider:'tencent',name:'test',secretId:'private-id',secretKey:'never-plaintext'},undefined,true)
+ assert.equal(value.profiles[0].kind,'tts');assert.doesNotMatch(JSON.stringify(value),/private-id|never-plaintext/)
+ const config=second.effective();assert.equal(config.tts.secretKey,'never-plaintext');config.tts.secretKey='mutated'
+ assert.equal(prefs.effective().tts.secretKey,'never-plaintext')
+ store.db.close();assert.ok(!readFileSync(e.db).includes('never-plaintext'))
+ store=new Store(e);const next=new Settings(store,'a')
+ assert.equal(next.effective().tts.secretKey,'never-plaintext');next.deleteProfile(value.profiles[0].id);assert.equal(next.effective().tts.provider,'browser')
+})
+
+test('System One handles raw and Bearer auth, HTTP 200 business errors and missing Ant error codes',async t=>{
+ const {probeDecisionModel}=await import('../src/providers/decision')
+ const auths:string[]=[];let errorCode:number|undefined=0
+ const server=createServer((req,res)=>{auths.push(String(req.headers.authorization));res.end(JSON.stringify({errorCode,answers:{pick:{type:'choice',choice:'basic'}}}))})
+ await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>{server.closeAllConnections();server.close()})
+ const addr=server.address();assert.ok(addr&&typeof addr==='object');const baseUrl=`http://127.0.0.1:${addr.port}/v1`
+ const c={...env().defaults.decision,baseUrl,trustedBase:baseUrl,apiKey:'demo'}
+ assert.equal((await probeDecisionModel(c)).ok,true)
+ c.provider='ant';c.auth='bearer';c.model='lingdt-decision-1.0'
+ assert.equal((await probeDecisionModel(c)).ok,true);assert.deepEqual(auths,['demo','Bearer demo'])
+ errorCode=1;assert.equal((await probeDecisionModel(c)).ok,false)
+ errorCode=undefined;assert.equal((await probeDecisionModel(c)).ok,false)
+})
