@@ -102,6 +102,8 @@ export class Store {
    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,profile TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS custom_positions(owner TEXT NOT NULL REFERENCES users(id),id TEXT NOT NULL,updated_at TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(owner,id));
    CREATE TABLE IF NOT EXISTS user_settings(owner TEXT PRIMARY KEY REFERENCES users(id),cipher TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS provider_profiles(owner TEXT NOT NULL REFERENCES users(id),id TEXT NOT NULL,kind TEXT NOT NULL,updated_at TEXT NOT NULL,cipher TEXT NOT NULL,PRIMARY KEY(owner,id));
+   CREATE INDEX IF NOT EXISTS provider_profiles_owner_kind ON provider_profiles(owner,kind);
    CREATE TABLE IF NOT EXISTS interviews(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES users(id),version INTEGER NOT NULL,body TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS interview_turns(interview_id TEXT REFERENCES interviews(id),idx INTEGER,body TEXT NOT NULL,PRIMARY KEY(interview_id,idx));
    CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY REFERENCES interviews(id),owner TEXT NOT NULL REFERENCES users(id),position TEXT NOT NULL,date TEXT NOT NULL,body TEXT NOT NULL);

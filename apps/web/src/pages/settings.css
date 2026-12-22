@@ -73,3 +73,37 @@
   .pref-tabs svg { display: none; }
   .pref-actions > div:empty { display: none; }
 }
+
+.settings-page .pref-tabs { gap: clamp(8px, 2vw, 22px); flex-wrap: wrap; }
+.provider-list header, .provider-row, .provider-actions, .provider-actions > span, .provider-modal :is(header,footer), .provider-presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.provider-list header, .provider-row, .provider-modal header { justify-content: space-between; }
+.settings-page .provider-list { gap: 0; padding-block: 14px; }
+.provider-list header { padding-bottom: 12px; }
+.provider-row { padding: 14px 0; border-top: 1px solid var(--border-subtle); }
+.provider-row:last-child { padding-bottom: 2px; }
+.provider-row > div:first-child { flex: 1 1 165px; min-width: 0; overflow-wrap: anywhere; }
+.provider-row strong { font-size: 13px; font-weight: 600; }
+.provider-row small { display: block; padding-top: 4px; }
+.provider-actions { gap: 4px; }
+.provider-actions > span { font-size: 12px; color: var(--sem-green); gap: 4px; }
+.provider-modal.position-modal { width: min(540px, 94vw); overflow: visible; }
+.provider-modal form { display: flex; flex-direction: column; max-height: 90dvh; }
+.provider-modal header, .provider-modal footer { padding: 14px 20px; }
+.provider-modal header { border-bottom: 1px solid var(--border); }
+.provider-modal header h2 { font-size: 16px; }
+.provider-modal header button { font-size: 22px; }
+.provider-modal footer { justify-content: flex-end; border-top: 1px solid var(--border); }
+.provider-modal .pref-form { display: block; padding: 18px 20px; overflow-y: auto; min-height: 0; }
+.provider-modal .pref-form > * + * { margin-top: 12px; }
+.provider-modal small { display: block; }
+.provider-modal .form-error { padding: 8px 20px; }
+.provider-modal .provider-presets .btn { height: auto; min-height: 31px; white-space: normal; overflow-wrap: anywhere; }
+.provider-presets button[aria-pressed=true] { border-color: var(--ink-primary); background: var(--surface-subtle); }
+.provider-modal .dropdown-menu { position: relative; top: auto; bottom: auto; margin-top: 4px; max-height: 160px !important; }
+.provider-modal .dropdown-menu.opens-up { bottom: auto; }
+@container preferences (max-width: 620px) {
+  .settings-page .pref-tabs small { display: none; }
+  .settings-page .pref-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }
+  .settings-page .pref-tabs button { justify-content: center; }
+  .provider-modal.position-modal { width: min(360px,94vw); }
+}

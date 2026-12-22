@@ -6,13 +6,24 @@ import {z} from 'zod'
 import type {RuntimeSettings} from '@interviewlab/shared'
 import {AppError,ensure} from '../errors'
 
-type Config=RuntimeSettings['llm'] & {trustedBase:string}
+type Config=RuntimeSettings['llm'] & {trustedBase:string|string[]}
 const publicAddress=(address:string)=>ip.process(address).range()==='unicast'
-export function checkBase(value:string,trusted:string){
+export function trustedUrl(value:string,trusted:string|string[]){return Array.isArray(trusted)?trusted.includes(value):value===trusted}
+export function checkWsUrl(value:string,trusted:string|string[]){
+ ensure(URL.canParse(value),'请检查 WebSocket 地址')
+ const url=new URL(value)
+ ensure(!url.username&&!url.password&&!url.search&&!url.hash&&['ws:','wss:'].includes(url.protocol),'WebSocket 地址不能包含凭据、查询参数或片段')
+ if(!trustedUrl(value,trusted)){
+  const host=url.hostname.replace(/^\[|\]$/g,'')
+  ensure(url.protocol==='wss:'&&(!isIP(host)||publicAddress(host))&&!/^localhost\.?$/i.test(host),'请使用公网 WSS 或管理员配置的完整地址')
+ }
+ return url.href
+}
+export function checkBase(value:string,trusted:string|string[]){
  ensure(URL.canParse(value),'请检查模型服务地址')
  const url=new URL(value)
  ensure(!url.username&&!url.password&&!url.search&&!url.hash&&['https:','http:'].includes(url.protocol),'模型地址不能包含凭据、查询参数或片段')
- if(value!==trusted){
+ if(!trustedUrl(value,trusted)){
   const host=url.hostname.replace(/^\[|\]$/g,'')
   ensure(url.protocol==='https:'&&(!isIP(host)||publicAddress(host))&&!/^localhost\.?$/i.test(host),'个人接口请使用公网 HTTPS 地址或管理员配置的模型地址')
  }
@@ -21,13 +32,14 @@ export function checkBase(value:string,trusted:string){
 // Check DNS at connection time. The socket uses the vetted addresses directly.
 const poolOptions={keepAliveTimeout:60000,keepAliveMaxTimeout:120000,connections:32}
 const trustedPool=new Agent(poolOptions)
-const publicPool=new Agent({...poolOptions,connect:{lookup(host,options,cb){
+export const publicLookup:import('node:net').LookupFunction=(host,options,cb)=>{
  lookup(host,{all:true},(err,records)=>{
   if(err||!records.length||records.some(r=>!publicAddress(r.address)))return cb(err||new Error('Invalid address'),'',0)
   if(options.all)cb(null,records);else cb(null,records[0].address,records[0].family)
  })
-}}})
-export function dispatcher(config:Pick<Config,'baseUrl'|'trustedBase'>){return config.baseUrl===config.trustedBase?trustedPool:publicPool}
+}
+const publicPool=new Agent({...poolOptions,connect:{lookup:publicLookup}})
+export function dispatcher(config:Pick<Config,'baseUrl'|'trustedBase'>){return trustedUrl(config.baseUrl,config.trustedBase)?trustedPool:publicPool}
 async function invoke(config:Config,suffix:string,body?:unknown){
  const endpoint=checkBase(config.baseUrl,config.trustedBase)+'/'+suffix
  const agent=dispatcher(config)
