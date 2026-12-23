@@ -37,6 +37,8 @@ HTTP 入口为 `/api/v1`。`GET /api/v1/openapi.json` 提供 OpenAPI 3.1 路由�
 
 以 status 判断是否已归档。history 含开场和反问的问答，dialogue.scoredTurns 只统计已评价的回答。至少完成一次计分作答后可以提前 finish。开场和反问不写入报告轮次。配置模型时，自我介绍会作为面试背景发送给模型，反问也可能由模型回答。请勿输入敏感资料。
 
+服务端没有放弃面试接口。网页的「强制结束不保存」只清除浏览器中的恢复状态，不调用 `finish`，也不生成报告。
+
 ### 作答与评估
 
 `simulation` 提交后自动推进，结束前不返回分析。`coaching` 暂存 `pendingAnswer` 和 `coachAnalysis`，每次修订只保留最新稿及前一次分数。写入必须使用最近获取的版本，409 后重新读取会话。接口返回 `source` 与 `summarySource`，`llm` 表示已校验的模型结果，`rubric` 表示本地规则估分或汇总。

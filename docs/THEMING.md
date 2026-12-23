@@ -4,7 +4,7 @@
 
 | 内置主题 | 桌面外壳 | 首页与配置页 | 面试现场（`Live`） |
 | --- | --- | --- | --- |
-| [云会议室](../apps/web/src/themes/packages/cloud-meeting/index.tsx) | 桌面居中窗口与左侧图标导航 | 双栏会议大厅（2×2 功能入口、简历编辑和近期记录）与双栏会议参数页 | 独立视频会议室：顶部信息/计时栏、左侧面试官、右侧面试者双画面（支持纯本地摄像头预览）、可折叠右侧栏（完整模拟默认收起、实时指导仅在宽屏默认展开）、底部经典会控栏 |
+| [云会议室](../apps/web/src/themes/packages/cloud-meeting/index.tsx) | 桌面居中窗口与左侧图标导航 | 双栏会议大厅（2×2 功能入口、简历编辑和近期记录）与双栏会议参数页 | 独立视频会议室：顶部信息/计时栏、左侧面试官、右侧面试者双画面（支持纯本地摄像头预览）、浅色画面与白底字幕、底部经典会控栏。完整模拟的「聊天」在字幕下方展开，语音转写与文字共用同一输入框；实时指导的 AI 教练与聊天在右侧栏，仅宽屏默认展开 |
 | [极简工作台](../apps/web/src/themes/packages/studio-light/index.tsx) | 可折叠侧栏和面包屑，内建「多强调色」即时切换开关 | 单栏入口、统计条和记录列表，默认配置表单；开启「多强调色」后即时切换为暖白蓝黄配色 | 共享极简对话 / 实时指导双栏界面（支持多强调色气泡覆写） |
 | [政企信创](../apps/web/src/themes/packages/xinchuang/index.tsx) | 政务蓝顶栏、可折叠分组导航和面包屑 | 训练统计、面试入口、个人简历、近期记录和双栏配置表单 | 共享面试现场，使用蓝色顶栏和白色对话面板 |
 
@@ -31,13 +31,31 @@
 | `ThemePackage` | 与清单一致的 `id`，接受 `{ ctx: ThemeRuntimeContext }` 的 `Shell`，以及可选的 `pages.Home`、`pages.Setup`、`pages.Live` |
 | `ThemeHomeProps` | `meta`、`profile`、`dashboard`、`session`、`navigate`、`onResume`、`onReport`、`onPractice` |
 | `ThemeSetupProps` | `meta`、`profile`、`mode`、`busy`、`refresh`、`onStart` |
-| `ThemeLiveProps` | `session`、`meta`、`settings`、`candidateName?`、`onChange`、`onExit` |
-| `ThemeRuntimeContext` | 页面状态、工作台只读数据与导航/恢复/刷新操作 |
+| `ThemeLiveProps` | `session`、`meta`、`settings`、`candidateName?`、`onChange`、`onExit`、`onForceEnd?` |
+| `ThemeRuntimeContext` | 页面状态、`proMode`、工作台只读数据与导航/恢复/刷新操作 |
 
 ## 无头逻辑复用
 
 - [headless.ts](../apps/web/src/themes/headless.ts) 提供 `useHomeModel(props)` 与 `useSetupController(props)`，统一管理统计指标、岗位选择、弹窗、题库检测与创建面试参数。
 - [Live.tsx](../apps/web/src/pages/Live.tsx) 导出 `useLiveController(props)` 及可复用子组件（`Timer`、`Turn`、`ExpressionCheck`、`CoachFeedback`）。所有自定义面试现场（如 `cloud-meeting`）必须复用 `useLiveController`，不得在主题包内另起录音、识别或 TTS 链路，保证语音和评估状态永远只有一份共享实现。本地摄像头预览仅限浏览器端 `<video>` 展示，严禁上传视频帧或音频流。
+
+## 专业模式与默认模式
+
+- [preferences.ts](../apps/web/src/lib/preferences.ts) 以 `useSyncExternalStore` 管理客户端偏好，写入 `localStorage` 并同步根元素 `data-mode`。`interviewlab.proMode` 默认开启，仅当值为 `false` 时关闭。
+- 专业模式开启时沿用各主题自己的 `Home`、`Setup` 与完整设置页。关闭后，[App](../apps/web/src/App.tsx) 在首页、完整模拟和实时指导三个入口改为渲染按需懒加载的 [SimpleMode](../apps/web/src/pages/SimpleMode.tsx)，用「全真模拟、实时辅导、AI 定制模拟、专项突破」四个预设直接组装创建面试参数，只使用语义变量样式，因此自动适配三套主题。
+- 设置页在默认模式只保留专业模式开关、头像和基础语音偏好，隐藏模型渠道、供应商、调试面板和追问策略。已保存的配置不会被清除。
+- 新增主题不需要处理默认模式，但要把 `ctx.proMode` 作为调试面板等专业功能的显示条件。
+
+## 头像
+
+「我」与「面试官」头像在设置页分别选择，支持 5 款内置 SVG 预设或上传图片。上传图片在浏览器端裁剪为 192×192 并压缩为 Data URL，限制 200 KB，不会上传服务器。所有主题通过 `YouthAvatar` 与 `InterviewerAvatar` 读取，自定义图片以 `<img>` 渲染，容器需保证 `overflow: hidden` 与圆形裁剪。极简工作台首页不显示头像。
+
+## 结束与离开面试
+
+面试现场的确认统一使用 [ConfirmModal](../apps/web/src/components/ConfirmModal.tsx)，通过 portal 挂载到全屏元素或 `.app-shell`，在各主题和手机预览中居中显示，样式仅依赖共享变量。禁止在面试流程中使用 `window.confirm`。
+
+- **离开**：回到首页并保留进度，可从首页继续。存在未提交内容时先弹窗确认。
+- **结束（方形电源按钮或顶栏「结束」）**：弹窗仅提供「强制结束不保存」与「以当前进度完成并分析」。前者只清除客户端恢复状态，不生成报告，不会删除服务端已写入的进行中记录。后者至少需要一轮计分回答。
 
 ## 发布前验证
 

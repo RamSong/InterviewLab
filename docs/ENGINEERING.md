@@ -22,7 +22,9 @@
 
 具体依赖版本通过 package.json 和 pnpm-lock.yaml 管理。
 
-前端样式和主题扩展遵循[多主题开发规范](THEMING.md)，主题状态独立于页面和语音会话。
+前端样式和主题扩展遵循[多主题开发规范](THEMING.md)，主题状态独立于页面和语音会话。构建时对 React、Lucide 与 Zod 单独分包，主题包与「默认模式」页面按需懒加载。
+
+界面偏好（主题、强调色、专业 / 默认模式、头像）仅保存在浏览器 `localStorage`，不进入后端与数据库。
 
 ## 2. 项目目录
 
@@ -49,15 +51,15 @@
 | pnpm lint      | 检查代码规范           |
 | pnpm typecheck | 检查 TypeScript 类型 |
 | pnpm test      | 执行自动化测试          |
-| pnpm build     | 构建完整应用           |
-| pnpm start     | 启动构建后的应用         |
+| pnpm build     | 强制完整构建（类型检查、前端、服务端） |
+| pnpm start     | 启动应用，构建产物已是最新时跳过构建 |
 | pnpm test:live | 使用本地凭据联调模型和语音，产生服务调用费用 |
 | pnpm package:linux | 构建成功后生成独立发布目录 |
 
 
 所有命令必须具有真实功能，不得使用空脚本伪造成功。
 
-pnpm start 不应重新编译项目或重新安装依赖。
+`pnpm start` 由 `scripts/start.mjs` 执行：先用 `scripts/build-stamp.mjs` 计算源码、依赖锁、配置、Node 与平台以及产物的 SHA-256 指纹，与上次构建一致且产物完整时直接启动，否则自动执行 `pnpm build`。它不会重新安装依赖。需要强制重建时运行 `pnpm build`。
 
 ## 4. 依赖管理
 
