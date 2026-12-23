@@ -16,7 +16,7 @@ import { ThemeSwitcher } from './components/ThemeSwitcher'
 import { Home as DefaultHome } from './pages/Home'
 import { Profile, Setup as DefaultSetup } from './pages/Setup'
 import { KnowledgeCenter, Practice, practiceOptions, type PracticeId } from './pages/Training'
-import { Live } from './pages/Live'
+import { Live as DefaultLive } from './pages/Live'
 import { Settings } from './pages/Settings'
 import { Reports } from './pages/Reports'
 
@@ -55,6 +55,7 @@ export function App({ theme }: { theme: ThemePackage }) {
   const [saved] = useState(consumeReloadNav)
   const Home = theme.pages?.Home ?? DefaultHome
   const Setup = theme.pages?.Setup ?? DefaultSetup
+  const LiveView = theme.pages?.Live ?? DefaultLive
   const [data, setData] = useState<Workspace | null>(null)
   const [page, setPage] = useState<Page>(() => {
     if (saved?.page === 'report' && saved.reportId) return 'report'
@@ -169,10 +170,11 @@ export function App({ theme }: { theme: ThemePackage }) {
     refreshDashboard()
   }
   function exitLive() {
-    if (!session?.history.length && !session?.pendingAnswer && !session?.coachAnalysis) {
-      sessionStorage.removeItem(sessionKey)
-      setSession(null)
-    }
+    navigate('home')
+  }
+  function forceEndLive() {
+    sessionStorage.removeItem(sessionKey)
+    setSession(null)
     navigate('home')
   }
   async function start(config: CreateInterviewInput) {
@@ -184,7 +186,7 @@ export function App({ theme }: { theme: ThemePackage }) {
     setBusy(true)
     setError('')
     try {
-      const full = config.mode === 'simulation' && (!config.practice || config.practice === 'normal')
+      const full = !config.practice || config.practice === 'normal'
       updateSession(await api<InterviewSessionDto>('/interviews', full ? { ...config, flow: 'full' } : config))
     } catch (err) {
       setError(message(err))
@@ -245,7 +247,15 @@ export function App({ theme }: { theme: ThemePackage }) {
   function renderPage() {
     if (live && session)
       return (
-        <Live session={session} meta={meta} settings={settings} onChange={updateSession} onExit={exitLive} />
+        <LiveView
+          session={session}
+          meta={meta}
+          settings={settings}
+          candidateName={profile.name}
+          onChange={updateSession}
+          onExit={exitLive}
+          onForceEnd={forceEndLive}
+        />
       )
     return (
       <>
@@ -469,6 +479,7 @@ export function NavigationPanel({
       <div className="sidebar-footer">
         {navItem(nav, 'profile')}
         {navItem(nav, 'settings')}
+
         {!hidden && <ThemeSwitcher variant="sidebar" />}
       </div>
     </aside>
@@ -481,11 +492,13 @@ export function WorkspaceFrame({
   header,
   sidebar,
   collapsed,
+  hideFloatingSwitcher,
   className,
 }: ContextProps & {
   header: ReactNode
   sidebar?: ReactNode
   collapsed?: boolean
+  hideFloatingSwitcher?: boolean
   className: string
 }) {
   const { mobile, live, settings, session, title, error, busy, page, practiceSub } = ctx
@@ -536,7 +549,9 @@ export function WorkspaceFrame({
         ) : (
           sidebar
         ))}
-      {!mobile && (live || collapsed || !sidebar) && <ThemeSwitcher variant="floating" />}
+      {!mobile && !hideFloatingSwitcher && (live || collapsed || !sidebar) && (
+        <ThemeSwitcher variant="floating" />
+      )}
       <div className="main-area" ref={mainArea} inert={drawer}>
         {!live &&
           (mobile ? (

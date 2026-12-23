@@ -1,10 +1,255 @@
 :root[data-theme="studio-light"] {
-  --bg: #fff;
+  --bg: #ffffff;
   --bg-canvas: #f8f9fa;
-  --surface: #fff;
+  --surface: #ffffff;
   --text: #09090b;
 }
 
 .studio-home .mode-entry-grid { grid-template-columns: 1fr; gap: 10px; }
 .studio-home .mode-entry-card { padding-block: 15px; }
 .studio-home .mode-entry-sub { padding-left: 23px; }
+
+/* Multi-accent toggle variant inside studio-light (instant switch, no reload) */
+:root[data-theme="studio-light"][data-accent="multi"] {
+  --bg: #fffdf7;
+  --bg-canvas: #fffdf7;
+  --surface: #ffffff;
+  --surface-subtle: #fbf4e4;
+  --surface-hover: #fff9ec;
+  --topbar-bg: #fffdf7;
+  --sidebar-bg: #ffffff;
+  --sidebar-border: #f3e6c8;
+  --sidebar-divider: #f3e6c8;
+  --sidebar-text: #1f2a44;
+  --sidebar-text-secondary: #4b5c7a;
+  --sidebar-text-muted: #7c8aa5;
+  --sidebar-faint: #7c8aa5;
+  --sidebar-hover: #fbf4e4;
+  --sidebar-active-bg: #f6e8c6;
+  --sidebar-active-text: #14213d;
+  --border: #f3e6c8;
+  --border-subtle: #f3e6c8;
+  --border-strong: #ead9ae;
+  --border-width: 1.5px;
+  --card-shadow: 0 10px 28px rgba(37, 99, 235, 0.08);
+  --text: #14213d;
+  --text-secondary: #1f2a44;
+  --text-muted: #4b5c7a;
+  --text-faint: #7c8aa5;
+  --ink-primary: #2563eb;
+  --ink-primary-hover: #1d4ed8;
+  --ink-inverse: #ffffff;
+  --chart-accent: #e8c36a;
+  --chart-line: #2563eb;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-lg: 22px;
+  --btn-radius: 14px;
+  --pill-radius: 999px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .topbar {
+  border-bottom: 2px solid #f3e6c8;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .sidebar {
+  border-right: 2px solid #f3e6c8;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .sidebar .nav-item {
+  border-radius: 12px;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .sidebar .nav-item:hover {
+  background: #fbf4e4;
+  color: #1d4ed8;
+  transform: translateX(3px);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .sidebar .nav-item.active,
+:root[data-theme="studio-light"][data-accent="multi"] .sidebar .nav-item[aria-current="page"] {
+  background: #f6e8c6;
+  color: #14213d;
+  border-left: 4px solid #3b82f6;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(246, 232, 198, 0.5);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .page-container .page-h1 {
+  color: #14213d;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .page-container .page-h1::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 7px;
+  background: #e8c36a;
+  border-radius: 99px;
+  margin-top: 8px;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .card {
+  background: #ffffff;
+  border: 2px solid #f3e6c8;
+  border-radius: 22px;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.08);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .mode-entry-card,
+:root[data-theme="studio-light"][data-accent="multi"] .select-card {
+  background: #ffffff;
+  border: 2px solid #bfdbfe;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+  color: #14213d;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .mode-entry-card:hover,
+:root[data-theme="studio-light"][data-accent="multi"] .select-card:hover {
+  border-color: #e8c36a;
+  background: #fffbf2;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(232, 195, 106, 0.25);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .select-card.selected {
+  background: #eff6ff;
+  border: 2px solid #2563eb;
+  box-shadow: 0 0 0 3px rgba(232, 195, 106, 0.35), 0 8px 20px rgba(37, 99, 235, 0.15);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .pill {
+  background: #fbf0d2;
+  color: #6b4e16;
+  border: 1px solid #ead9ae;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .btn-primary {
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  color: #ffffff;
+  border: none;
+  border-radius: 14px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.3);
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  transform: translateY(-2px);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .btn:where(:not(.btn-primary, .btn-ghost, .btn-danger-outline, [aria-pressed=true])) {
+  background: #ffffff;
+  border: 1.5px solid #ead9ae;
+  color: #1e3a8a;
+  border-radius: 14px;
+  font-weight: 700;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .btn:where(:not(.btn-primary, .btn-ghost, .btn-danger-outline, [aria-pressed=true])):hover:not(:disabled) {
+  background: #fff9ec;
+  border-color: #e8c36a;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] :is(.input-field, .textarea-field, .select-field, .voice-dock-editor),
+:root[data-theme="studio-light"][data-accent="multi"] .pref-field :is(input:not([type="range"]), select, textarea) {
+  background: #ffffff;
+  border: 2px solid #bfdbfe;
+  border-radius: 12px;
+  color: #14213d;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .composer-box {
+  border: 2px solid #bfdbfe;
+  border-radius: 16px;
+  background: #fff;
+}
+:root[data-theme="studio-light"][data-accent="multi"] .composer-box:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(232,195,106,.28);
+}
+:root[data-theme="studio-light"][data-accent="multi"] .coaching-title-row { align-items: flex-start; }
+:root[data-theme="studio-light"][data-accent="multi"] .coaching-title-row .pill { margin-top: 5px; }
+:root[data-theme="studio-light"][data-accent="multi"] .coach-status-tags .pill[data-tone="good"] {
+  color: var(--sem-green); background: #ecfdf5; border-color: #a7f3d0;
+}
+:root[data-theme="studio-light"][data-accent="multi"] .coach-status-tags .pill[data-tone="risk"] {
+  color: var(--sem-red); background: #fef2f2; border-color: #fecaca;
+}
+:root[data-theme="studio-light"][data-accent="multi"] :is(.input-field, .textarea-field, .select-field, .voice-dock-editor):focus,
+:root[data-theme="studio-light"][data-accent="multi"] .pref-field :is(input:not([type="range"]), select, textarea):focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(232, 195, 106, 0.28);
+  outline: none;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] button[aria-controls="setup-advanced"] {
+  background: #fbf4e4;
+  border: 1.5px solid #ead9ae;
+  color: #1e3a8a;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-weight: 700;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .advanced-panel {
+  background: #fffbf2;
+  border: 2px dashed #e8c36a;
+  border-radius: 16px;
+  padding: 16px 18px 4px;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .turn-block:not(.user) .turn-text {
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border: 1px solid #bae6fd;
+  border-radius: 18px 18px 18px 6px;
+  padding: 10px 14px;
+}
+
+:root[data-theme="studio-light"][data-accent="multi"] .turn-block.user .turn-text {
+  background: #fbf0d2;
+  color: #5c3d00;
+  border: 1px solid #ead9ae;
+  border-radius: 18px 18px 6px 18px;
+  padding: 10px 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="studio-light"][data-accent="multi"] *,
+  :root[data-theme="studio-light"][data-accent="multi"] *::before,
+  :root[data-theme="studio-light"][data-accent="multi"] *::after {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+
+  :root[data-theme="studio-light"][data-accent="multi"] .mode-entry-card:hover,
+  :root[data-theme="studio-light"][data-accent="multi"] .select-card:hover,
+  :root[data-theme="studio-light"][data-accent="multi"] .btn-primary:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media print {
+  :root[data-theme="studio-light"][data-accent="multi"] {
+    background: #ffffff;
+    color: #000000;
+  }
+}

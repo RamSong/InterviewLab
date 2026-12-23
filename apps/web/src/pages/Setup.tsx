@@ -211,11 +211,7 @@ export function QuestionChoices({ controller }: { controller: SetupController })
   return (
     <>
       <div role="group" className="field-group" aria-label="问题模式">
-        <div className="question-heading"><span className="field-label">问题模式</span>
-          <button type="button" className="btn btn-sm" aria-pressed={questionMode === 'ai'} onClick={() => setQuestionMode(questionMode === 'ai' ? 'bank' : 'ai')}>
-            {questionMode === 'ai' ? '已启用生成式' : '启用生成式 AI'}
-          </button>
-        </div>
+        <div className="field-label">问题模式</div>
         <div className="question-options">
           {(['bank', 'ai'] as const).map((id) => (
             <button
@@ -348,7 +344,7 @@ export function Setup(props: ThemeSetupProps) {
       </div>
       <p className="page-subtitle">
         {coaching
-          ? '作答时同步查看表达提示。每轮提交后可根据教练建议修改，确认后再进入下一轮。'
+          ? '从自我介绍开始，依次练习基础、原理、项目、场景和协作，最后反问收尾。每轮评分后都可修改重答。'
           : '先做一分钟自我介绍，再聊技术、项目和团队协作，最后留给你提问。自我介绍和反问不计分，结束后统一查看报告。'}
       </p>
       <div className={coaching ? 'coaching-setup-grid' : undefined}>

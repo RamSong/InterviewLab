@@ -161,6 +161,13 @@ export function interviewRoutes(app: FastifyInstance, store: Store, complete?: C
           g.questionStatus = 'ready'
           delete g.generationVersion
           delete g.bridgePrompt
+          if (g.openEnded) {
+            // Confirmation beat the stop decision. Persist the report atomically with completion.
+            const previousVersion = latest.version
+            const report = await advance(latest, 'finish', {}, { ...ctx, hasLlm: false })
+            store.save(owner, latest, previousVersion, report)
+            return
+          }
           latest.cursor--
           latest.prompt = latest.queue[latest.cursor].followUps.deep
           latest.followUp++
@@ -212,7 +219,7 @@ export function interviewRoutes(app: FastifyInstance, store: Store, complete?: C
       scheduleNextQuestion(r.owner, state, context(r.owner, state.config.positionId))
     return view(state)
   })
-  for (const action of ['answer', 'confirm-round', 'finish'] as const) {
+  for (const action of ['answer', 'confirm-round', 'next-random', 'finish'] as const) {
     app.post<WithId>(`/api/v1/interviews/:id/${action}`, async (r) => {
       const start = performance.now()
       const { id } = r.params

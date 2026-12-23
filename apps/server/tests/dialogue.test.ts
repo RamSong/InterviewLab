@@ -121,11 +121,11 @@ test('AI flow passes all five stage names, falls back on a failed reply and supp
   }
 })
 
-test('full flow is isolated from coaching and topic practice; early finish still works', async t => {
+test('topic practice stays isolated; early finish still works', async t => {
   const app = await buildApp(env())
   t.after(()=>app.close())
   const call = browser(app)
-  for (const opts of [{mode:'coaching'},{practice:'topic',questionId:'q-java-list-01'}]) {
+  for (const opts of [{practice:'topic',questionId:'q-java-list-01'}]) {
     const short = await call('',{...config,...opts})
     assert.equal(short.dialogue,undefined)
     assert.equal(short.current?.index,1)
@@ -136,4 +136,77 @@ test('full flow is isolated from coaching and topic practice; early finish still
   await call(path+'/answer',{version:1,answer:'暂时不会。'})
   const done = await call(path+'/finish',{version:2})
   assert.equal(done.status,'completed')
+})
+
+const assessment = {
+  dimensions: { correctness: 80, depth: 80, logic: 80, communication: 80, fit: 80 },
+  rubricHits: [], hasMisconception: false, feedback: '思路清楚', decision: 'next_topic',
+  decisionReason: '继续', dynamicFollowUpQuestion: '',
+}
+
+test('full coaching confirms five graded stages and excludes introduction and Q&A', async t => {
+  const app = await buildApp(env(), async () => assessment)
+  t.after(() => app.close())
+  const call = browser(app)
+  let s = await call('', { ...config, mode: 'coaching' })
+  const path = '/' + s.id
+  assert.equal(s.dialogue?.phase, 'intro')
+  s = await call(path + '/answer', { version: 0, answer: '我是后端开发' })
+  await call(path + '/next-random', { version: s.version }, 400)
+  for (const stage of ['基础知识', '技术原理', '项目深挖', '业务场景', '团队协作']) {
+    assert.equal(s.current?.stage, stage)
+    s = await call(path + '/answer', { version: s.version, answer: stage })
+    assert.equal(s.pendingAnswer, stage)
+    s = await call(path + '/confirm-round', { version: s.version })
+  }
+  assert.equal(s.dialogue?.phase, 'questions')
+  s = await call(path + '/answer', { version: s.version, answer: '暂时没有问题' })
+  assert.equal(s.dialogue?.phase, 'closing')
+  await call(path + '/finish', { version: s.version })
+  assert.equal((await call<ReportDto>('/reports/' + s.id)).turnCount, 5)
+})
+
+test('random practice skips, accepts scored answers and avoids repeats', async t => {
+  const app = await buildApp(env())
+  t.after(() => app.close())
+  const call = browser(app)
+  let s = await call('', { ...config, mode: 'coaching', practice: 'random' })
+  const path = '/' + s.id
+  const ids = new Set([s.current?.questionId])
+  for (const answer of ['', '一次作答', '再次作答']) {
+    if (answer) s = await call(path + '/answer', { answer, version: s.version })
+    s = await call(path + '/next-random', { version: s.version })
+    assert.equal(s.current?.openEnded, true)
+    assert.equal(s.pendingAnswer, undefined)
+    ids.add(s.current?.questionId)
+  }
+  assert.equal(ids.size, 4)
+  await call(path + '/next-random', { version: 0 }, 409)
+  await call(path + '/finish', { version: s.version })
+  assert.equal((await call<ReportDto>('/reports/' + s.id)).turnCount, 2)
+})
+
+test('project generation uses previous answers and stops in the background', async t => {
+  const app = await buildApp(env(), async (_, prompt) => {
+    const input = JSON.parse(prompt)
+    if (!input.projectDeepDive) return assessment
+    if (input.turnsCount === 2) return { stop: true }
+    return { title: '缓存项目', question: input.turnsCount ? '命中率如何测量？' : '为何引入缓存？',
+      rubric: [1,2,3,4].map(i => ({ label: '依据' + i, keywords: ['依据'] })), sampleAnswer: '给出数据' }
+  })
+  t.after(() => app.close())
+  const call = browser(app)
+  let s = await call('', { ...config, mode: 'coaching', practice: 'project', questionMode: 'ai' })
+  const path = '/' + s.id
+  for (const question of ['为何引入缓存？', '命中率如何测量？']) {
+    assert.equal(s.current?.openEnded, true)
+    assert.equal(s.current?.question, question)
+    s = await call(path + '/answer', { version: s.version, answer: '为了提高命中率' })
+    await new Promise(resolve => setImmediate(resolve))
+    s = await call(path)
+    if (s.version === 3) assert.equal(s.coachAnalysis?.decision, 'finish')
+    s = await call(path + '/confirm-round', { version: s.version })
+  }
+  assert.equal(s.status, 'completed')
+  assert.equal((await call<ReportDto>('/reports/' + s.id)).turnCount, 2)
 })
