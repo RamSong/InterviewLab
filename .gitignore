@@ -1,0 +1,11 @@
+.toolchain/
+node_modules/
+dist/
+src-tauri/target/
+.env*
+*模型和腾讯云.txt
+*.dpapi
+*.wav
+!.github/**
+.qa/
+release/

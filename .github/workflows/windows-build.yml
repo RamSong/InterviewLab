@@ -1,0 +1,28 @@
+name: Windows x64 build
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install Rust MSVC
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+        shell: pwsh
+      - name: Tests
+        run: ./tools/build-windows.ps1 -Mode check
+        shell: pwsh
+      - name: Build native app and NSIS installer
+        run: ./tools/build-windows.ps1 -Mode build
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InterviewLab-test-win-x64
+          if-no-files-found: error
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/interviewlab-test.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
