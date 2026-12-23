@@ -1,0 +1,18 @@
+[Unit]
+Description=InterviewLab Manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/InterviewLab-Manager
+Environment=PATH=/root/.local/share/pnpm:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/root/InterviewLab-Manager/start.sh
+Restart=always
+RestartSec=5
+StandardOutput=append:/root/InterviewLab-Manager/logs/manager.systemd.log
+StandardError=append:/root/InterviewLab-Manager/logs/manager.systemd.log
+
+[Install]
+WantedBy=multi-user.target

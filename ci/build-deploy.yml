@@ -1,0 +1,266 @@
+# Password SSH 同步：InterviewLab Manager 1.0.2+，无上传签名。
+name: 🚀 InterviewLab 自动构建与推送
+
+run-name: 🚀 构建 ${{ github.ref_name }} · #${{ github.run_number }} · ${{ github.actor }}
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    name: 💿 编译与打包 Linux x64
+    runs-on: ubuntu-24.04
+
+    outputs:
+      package_name: ${{ steps.package.outputs.name }}
+      build_time: ${{ steps.package.outputs.time }}
+
+    steps:
+      - name: 📥 检出仓库代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 📦 配置 pnpm 包管理器
+        uses: pnpm/action-setup@v4
+
+      - name: 🛠️ 配置 Node.js 26 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: pnpm
+
+      - name: 📦 安装项目依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 🔍 检查代码规范
+        run: pnpm lint
+
+      - name: 📝 检查 TypeScript 类型
+        run: pnpm typecheck
+
+      - name: 🧪 执行自动化测试
+        run: pnpm test
+
+      - name: 💿 编译前后端应用
+        run: pnpm build
+
+      - name: 🔧 准备 Linux x64 运行环境
+        run: pnpm package:linux
+
+      - name: 📁 生成独立版本构建包
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          STAMP=$(date '+%Y%m%d-%H%M%S')
+          BUILT_AT=$(date --iso-8601=seconds)
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          BRANCH="${GITHUB_REF_NAME//\//-}"
+
+          NAME="InterviewLab-${BRANCH}-linux-x64-${STAMP}-${SHORT_SHA}-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}"
+
+          OUT="artifacts/$NAME"
+
+          mkdir -p "$OUT"
+          test -f release/runtime/package.json
+          forbidden=$(find release/runtime \
+            \( ! -type d ! -type f -o -name '.env*' -o -name '.npmrc' -o -name '.git' \
+              -o -iname '*.pem' -o -iname '*.key' -o -iname '*.sqlite*' -o -iname '*.db' \) \
+            -print -quit)
+          if [[ -n "$forbidden" ]]; then
+            echo "运行目录含敏感文件、数据库或链接，停止打包；真实 .env 只放服务器" >&2
+            exit 1
+          fi
+
+          tar -czf "$OUT/$NAME.tar.gz" \
+            -C release/runtime .
+          if (( $(stat -c %s "$OUT/$NAME.tar.gz") > 600 * 1024 * 1024 )); then
+            echo "运行包超过 Manager 的 600 MiB 上限" >&2
+            exit 1
+          fi
+
+          (
+            cd "$OUT"
+            sha256sum "$NAME.tar.gz" > SHA256SUMS
+          )
+
+          jq -n \
+            --arg project "InterviewLab" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg branch "$GITHUB_REF_NAME" \
+            --arg platform "linux-x64" \
+            --arg commitSha "$GITHUB_SHA" \
+            --argjson runId "$GITHUB_RUN_ID" \
+            --arg runNumber "$GITHUB_RUN_NUMBER" \
+            --arg runAttempt "$GITHUB_RUN_ATTEMPT" \
+            --arg builtAt "$BUILT_AT" \
+            --arg packageName "$NAME.tar.gz" \
+            '{
+              schemaVersion: 1,
+              project: $project,
+              repository: $repository,
+              branch: $branch,
+              platform: $platform,
+              commitSha: $commitSha,
+              runId: $runId,
+              runNumber: ($runNumber | tonumber),
+              runAttempt: ($runAttempt | tonumber),
+              builtAt: $builtAt,
+              packageName: $packageName
+            }' > "$OUT/manifest.json"
+
+          (
+            cd "$OUT"
+            sha256sum manifest.json >> SHA256SUMS
+          )
+
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "time=$BUILT_AT" >> "$GITHUB_OUTPUT"
+
+          echo "构建包：$NAME"
+          echo "构建时间：$BUILT_AT"
+
+          ls -lh "$OUT"
+
+      - name: 🌤️ 保存构建产物至 GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: artifacts/${{ steps.package.outputs.name }}/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: 📋 生成构建信息摘要
+        env:
+          PACKAGE_NAME: ${{ steps.package.outputs.name }}
+          BUILD_TIME: ${{ steps.package.outputs.time }}
+        run: |
+          {
+            echo "## ✅ InterviewLab 构建成功"
+            echo ""
+            echo "| 项目 | 信息 |"
+            echo "| --- | --- |"
+            echo "| 📦 构建包 | $PACKAGE_NAME |"
+            echo "| 🌿 分支 | $GITHUB_REF_NAME |"
+            echo "| 🕒 构建时间（UTC+8） | $BUILD_TIME |"
+            echo "| 📝 Commit | $GITHUB_SHA |"
+            echo "| 🔢 构建编号 | $GITHUB_RUN_NUMBER |"
+            echo "| 🔄 构建次数 | $GITHUB_RUN_ATTEMPT |"
+            echo "| 💻 平台 | Linux x64 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  push:
+    name: 📤 SSH 推送至芜湖测试服务器
+    needs: build
+    if: github.repository == 'RamSong/InterviewLab' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    concurrency:
+      group: interviewlab-ssh-push
+      cancel-in-progress: false
+    timeout-minutes: 12
+    steps:
+      - name: 下载本次构建的 Artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build.outputs.package_name }}
+          path: upload
+
+      - name: 准备原有 SSH 密码认证
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sshpass
+
+      - name: SCP 上传并校验，发布完成标记
+        shell: bash
+        env:
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          INCOMING_DIR: ${{ secrets.SSH_INCOMING_DIR || '/root/InterviewLab-Manager/incoming/ssh' }}
+          KNOWN: ${{ secrets.SSH_KNOWN_HOSTS }}
+          NAME: ${{ needs.build.outputs.package_name }}
+        run: |
+          set -euo pipefail
+          umask 077
+          INCOMING_DIR=${INCOMING_DIR%/}
+          if [[ -z "$SSHPASS" ]]; then
+            echo "缺少仓库 Actions Secret: SSH_PASSWORD；请填写现有服务器 SSH 密码。" >&2
+            exit 1
+          fi
+          if ! [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
+            echo "SSH_HOST 必须是服务器主机名或 IPv4，不带协议、路径或端口。" >&2
+            exit 1
+          fi
+          if ! [[ "$SSH_USER" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]]; then
+            echo "SSH_USER 缺失或不是有效的服务器账户名。" >&2
+            exit 1
+          fi
+          if ! [[ "$PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$PORT < 1 || 10#$PORT > 65535 )); then
+            echo "SSH_PORT 必须为 1–65535 的端口号；留空默认 22。" >&2
+            exit 1
+          fi
+          if ! [[ "$INCOMING_DIR" =~ ^(/[A-Za-z0-9_.-]+)+/incoming/ssh$ &&
+                  "$INCOMING_DIR/" != *"/../"* && "$INCOMING_DIR/" != *"/./"* ]]; then
+            echo "SSH_INCOMING_DIR 应是 Manager 的绝对路径，例如 /root/InterviewLab-Manager/incoming/ssh。" >&2
+            exit 1
+          fi
+          if ! [[ "$GITHUB_EVENT_NAME" == 'push' &&
+                  "$GITHUB_REPOSITORY" == 'RamSong/InterviewLab' &&
+                  "$GITHUB_REF_NAME" =~ ^(main|dev)$ &&
+                  "$GITHUB_REF" == "refs/heads/$GITHUB_REF_NAME" &&
+                  "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ &&
+                  "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ &&
+                  "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]*$ &&
+                  "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ &&
+                  "$NAME" =~ ^InterviewLab-(main|dev)-linux-x64-[0-9]{8}-[0-9]{6}-[a-f0-9]{7}-r[1-9][0-9]*-a[1-9][0-9]*$ ]]; then
+            echo "只接受本仓库 main/dev push 的同次构建包。" >&2
+            exit 1
+          fi
+
+          # 密码登录保持原样；有可信 known_hosts 时才改为严格锁定。
+          keydir=$(mktemp -d)
+          trap 'rm -f "$keydir/known_hosts"; rmdir "$keydir"' EXIT
+          ssh_opts=(
+            -o PreferredAuthentications=password,keyboard-interactive
+            -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=3
+          )
+          if [[ -n "$KNOWN" ]]; then
+            printf '%s\n' "$KNOWN" > "$keydir/known_hosts"
+            ssh_opts+=(-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keydir/known_hosts" -o GlobalKnownHostsFile=/dev/null)
+          else
+            ssh_opts+=(-o StrictHostKeyChecking=accept-new)
+          fi
+          unset KNOWN
+          TARGET="$SSH_USER@$HOST"
+          DEST="$INCOMING_DIR/$NAME-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$(date +%s)-$RANDOM"
+          sshpass -e ssh "${ssh_opts[@]}" -p "$PORT" "$TARGET" "umask 077; mkdir -- '$DEST'"
+          sshpass -e scp "${ssh_opts[@]}" -P "$PORT" \
+            "upload/$NAME.tar.gz" upload/manifest.json upload/SHA256SUMS "$TARGET:$DEST/"
+
+          # 固定文件名校验；不执行 SHA256SUMS 内任意路径。最后原子发布空标记。
+          sshpass -e ssh -T "${ssh_opts[@]}" -p "$PORT" "$TARGET" \
+            "cd -- '$DEST' && sha256sum -- '$NAME.tar.gz' manifest.json | cmp -s -- SHA256SUMS - && (umask 077; : > .ready.tmp && mv -T -- .ready.tmp .ready)"
+          echo "上传及 SHA256 校验完成；入库和部署以 Manager 为准。"
+
+      - name: SSH 失败时保留下载退路
+        if: failure()
+        run: echo 'SSH 未完成，已上传至 GitHub 的 Artifact 不受影响，可在 Manager 主动下载。' >> "$GITHUB_STEP_SUMMARY"
+

@@ -1,0 +1,51 @@
+{
+  "repository": "RamSong/InterviewLab",
+  "branch": "latest",
+  "workflow": "build-deploy.yml",
+  "buildJob": "💿 编译与打包 Linux x64",
+  "sshJob": "📤 SSH 推送至芜湖测试服务器",
+  "api": "https://api.github.com",
+  "mode": "direct",
+  "proxy": "",
+  "relay": "",
+  "refreshSeconds": 30,
+  "waitSeconds": 120,
+  "autoDeploy": true,
+  "autoStart": true,
+  "autoFill": true,
+  "trustedSources": [
+    {
+      "repository": "RamSong/InterviewLab",
+      "branch": "main",
+      "workflow": "build-deploy.yml",
+      "buildJob": "💿 编译与打包 Linux x64",
+      "sshJob": "📤 SSH 推送至芜湖测试服务器"
+    },
+    {
+      "repository": "RamSong/InterviewLab",
+      "branch": "dev",
+      "workflow": "build-deploy.yml",
+      "buildJob": "💿 编译与打包 Linux x64",
+      "sshJob": "📤 SSH 推送至芜湖测试服务器"
+    }
+  ],
+  "trustedAPIs": [
+    "https://api.github.com"
+  ],
+  "secureCookie": false,
+  "healthPath": "/api/v1/health",
+  "healthTimeoutSeconds": 30,
+  "persist": [
+    "data",
+    "storage",
+    "history",
+    "recordings",
+    "uploads",
+    "database",
+    "db",
+    "var",
+    "prisma/dev.db",
+    ".env",
+    ".env.local"
+  ]
+}
