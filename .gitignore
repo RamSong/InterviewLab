@@ -1,0 +1,28 @@
+# 本地数据（含接入点密钥与测试记录，绝不提交）
+data/
+
+# 编译产物
+*.exe
+*.exe~
+*.dll
+*.test
+dist/
+
+# 运行日志
+*.log
+
+# Go 构建缓存
+.gocache/
+.gomodcache/
+
+# 前端样式构建依赖（产物 static/app.css 已入库）
+node_modules/
+
+# 本地 mock 测试服务（非项目源码）
+.mock/
+
+# 编辑器/系统
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

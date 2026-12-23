@@ -1,0 +1,16 @@
+{
+  "name": "model-test-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "model-test 前端样式构建（Tailwind CSS v4 + daisyUI v5）",
+  "type": "commonjs",
+  "scripts": {
+    "build": "tailwindcss -i input.css -o ../static/app.css --minify",
+    "watch": "tailwindcss -i input.css -o ../static/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "daisyui": "^5.8.3",
+    "tailwindcss": "^4.3.5"
+  }
+}

@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="mt-light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Model-Test · 大模型测试台</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="app" id="app" data-sidebar="expanded" data-drawer="closed">
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- ================= 侧栏 ================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="brand-mark">
+        <svg class="h-6 w-6" viewBox="0 0 64 64" fill="none">
+          <path d="M13 37h9l5.5-15 7.5 24 6.5-17 4.5 8H51" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="49" cy="19" r="4.5" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-name">Model<span class="text-primary">Test</span></div>
+        <div class="brand-sub">本地大模型测试台</div>
+      </div>
+      <button class="sidebar-toggle hidden lg:inline-flex" id="sidebarToggle" type="button" title="收起 / 展开侧栏" aria-label="收起或展开侧栏">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>
+      </button>
+    </div>
+
+    <nav class="nav" id="nav">
+      <div class="nav-group">单次测试</div>
+      <div class="mt-nav-item nav-item active" data-page="chat" title="测试">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nav-label">测试</span>
+      </div>
+      <div class="nav-group">配置</div>
+      <div class="mt-nav-item nav-item" data-page="providers" title="接入点">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg><span class="nav-label">接入点</span>
+      </div>
+      <div class="mt-nav-item nav-item" data-page="prompts" title="提示词">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="nav-label">提示词</span>
+      </div>
+      <div class="nav-group">批量与结果</div>
+      <div class="mt-nav-item nav-item" data-page="requestmode" title="请求测试">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span class="nav-label">请求测试</span>
+      </div>
+      <div class="mt-nav-item nav-item" data-page="history" title="历史记录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span class="nav-label">历史记录</span>
+      </div>
+      <div class="mt-nav-item nav-item" data-page="stats" title="统计">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span class="nav-label">统计</span>
+      </div>
+      <div class="nav-group">专项</div>
+      <div class="mt-nav-item nav-item" data-page="decision" title="判断模型">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="nav-label">判断模型</span>
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div>
+        <div class="mode-text mb-1.5 text-[0.68rem] font-semibold tracking-wider text-base-content/45 uppercase">数据存哪</div>
+        <div class="mode-switch" id="modeSwitch">
+          <button class="mode-btn on" data-mode="local" type="button" title="本机存储：接入点、密钥、提示词、历史都写进这台机器的 data/model-test.db，刷新或重启后依然在">本机存储</button>
+          <button class="mode-btn" data-mode="online" type="button" title="临时会话：这些数据只在当前浏览器标签页的内存里，刷新即清空；请求仍由本机后端代发，但后端不写数据库">临时会话</button>
+        </div>
+        <div class="mode-desc mt-2" id="modeDesc"></div>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <div class="foot-meta" id="footMeta">数据存本机<br><span class="mono">data/model-test.db</span></div>
+        <button class="btn btn-ghost btn-sm btn-square" id="themeBtn" type="button" title="切换亮色 / 暗色">🌙</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= 主区 ================= -->
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-sm btn-square" id="menuBtn" type="button" aria-label="打开菜单">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="topbar-title" id="topbarTitle">测试</div>
+      <span class="badge badge-sm badge-ghost" id="topbarMode">本机存储</span>
+    </header>
+
+    <div id="modeBanner" class="hidden shrink-0 border-b border-warning/30 bg-warning/10 px-4 py-2 text-[0.85rem] text-warning">
+      临时会话：接入点、密钥、提示词与历史只在当前浏览器标签页的内存里，刷新即清空；请求仍由本机后端代发，但后端不写数据库。
+    </div>
+
+    <!-- ===== 测试 ===== -->
+    <div class="page-full active" id="page-chat">
+      <div class="chat" id="chat" data-sheet="closed">
+        <div class="chat-main">
+          <div class="chat-head">
+            <span class="dot" id="statusDot"></span>
+            <span class="truncate font-bold" id="headProvider">未选择接入点</span>
+            <span class="badge badge-ghost mono max-w-56 truncate" id="headModel">—</span>
+            <span id="headAgent"></span>
+            <div class="flex-1"></div>
+            <button class="btn btn-ghost btn-sm lg:hidden" id="btnSheet" type="button">参数</button>
+            <button class="btn btn-ghost btn-sm" id="btnClear" type="button">清空会话</button>
+          </div>
+
+          <div class="metrics" id="metricsBar">
+            <div class="metric" id="mc-conn"><div class="mk">连接延迟</div><div class="mv"><span class="num">–</span><span class="unit">ms</span></div><div class="ms" id="ms-conn">握手</div></div>
+            <div class="metric" id="mc-first"><div class="mk">首字延迟</div><div class="mv"><span class="num">–</span><span class="unit">ms</span></div><div class="ms" id="ms-first">首块</div></div>
+            <div class="metric" id="mc-total"><div class="mk">总耗时</div><div class="mv"><span class="num">–</span><span class="unit">ms</span></div><div class="ms" id="ms-total">完整</div></div>
+            <div class="metric" id="mc-tps"><div class="mk">生成速度</div><div class="mv"><span class="num">–</span><span class="unit">tok/s</span></div><div class="ms" id="ms-tps">速率</div></div>
+            <div class="metric" id="mc-pin"><div class="mk">输入 Tokens</div><div class="mv"><span class="num">–</span><span class="unit">t</span></div><div class="ms" id="ms-pin">prompt</div></div>
+            <div class="metric" id="mc-pout"><div class="mk">输出 Tokens</div><div class="mv"><span class="num">–</span><span class="unit">t</span></div><div class="ms" id="ms-pout">completion</div></div>
+            <div class="metric" id="mc-chunks"><div class="mk">分块数</div><div class="mv"><span class="num">–</span><span class="unit">块</span></div><div class="ms" id="ms-chunks">SSE</div></div>
+            <div class="metric" id="mc-reason"><div class="mk">思考首块</div><div class="mv"><span class="num">–</span><span class="unit">ms</span></div><div class="ms" id="ms-reason">reasoning</div></div>
+            <div class="metric" id="mc-http"><div class="mk">HTTP</div><div class="mv"><span class="num">–</span><span class="unit"></span></div><div class="ms" id="ms-http">状态码</div></div>
+          </div>
+
+          <div class="msgs" id="msgs">
+            <div class="placeholder">
+              <svg class="mx-auto mb-4 h-28 w-40 text-base-content/40" viewBox="0 0 160 110" fill="none" aria-hidden="true">
+                <rect x="14" y="14" width="100" height="64" rx="14" stroke="currentColor" stroke-width="3" opacity=".45"/>
+                <path d="M32 50h12l7-16 9 28 7-20 5 8h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+                <path d="M38 78l-7 15 17-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+                <circle cx="130" cy="32" r="15" stroke="currentColor" stroke-width="3" opacity=".35"/>
+                <path d="M123 32l5 5 9-10" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/>
+              </svg>
+              <b class="mb-1 block text-[1.1rem] font-semibold text-base-content/70">还没有测试记录</b>
+              <span>选好接入点与模型，输入提示词开始测试</span>
+            </div>
+          </div>
+
+          <div class="composer">
+            <div class="img-strip" id="imgStrip"></div>
+            <div class="mb-2.5 flex flex-wrap items-center gap-2">
+              <button class="btn btn-ghost btn-sm" id="btnAttach" type="button">＋ 附图</button>
+              <select class="select select-sm w-auto max-w-56" id="selPrompt"><option value="">内置提示词…</option></select>
+              <div class="flex-1"></div>
+              <span class="max-w-96 truncate text-[0.92rem] font-medium text-base-content/60" id="sendState"></span>
+            </div>
+            <div class="flex items-stretch gap-2">
+              <textarea class="textarea textarea-sm min-h-14 flex-1 resize-y leading-relaxed" id="inputBox" placeholder="输入测试提示词…（Enter 发送 / Shift+Enter 换行）"></textarea>
+              <button class="btn btn-primary btn-sm min-w-20" id="btnSend" type="button">发送</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sheetBackdrop" class="fixed inset-0 z-40 hidden bg-black/40 lg:hidden"></div>
+        <aside class="side" id="chatSide">
+          <div class="flex items-center justify-between lg:hidden">
+            <div class="font-bold">请求参数</div>
+            <button class="btn btn-ghost btn-sm btn-square" id="btnSheetClose" type="button">✕</button>
+          </div>
+          <div class="side-card">
+            <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg>接入点</div>
+            <div class="space-y-2.5">
+              <select class="select select-sm w-full" id="selProvider"><option value="">— 选择接入点 —</option></select>
+              <div class="flex gap-2">
+                <input class="input min-w-0 flex-1" id="inpModel" placeholder="模型名">
+                <button class="btn btn-ghost btn-sm btn-square" id="btnFetchModels" type="button" title="从远端获取模型列表">⟳</button>
+              </div>
+              <select class="select select-sm w-full" id="selModelList"><option value="">从远端选择模型…</option></select>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>请求参数</div>
+            <div class="space-y-3">
+              <div class="kv"><span class="kv-k">流式 SSE</span><div class="seg" id="segStream"><button data-v="0" type="button">关</button><button data-v="1" class="active" type="button">开</button></div></div>
+              <div>
+                <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">思考深度</div>
+                <div class="seg flex w-full" id="segReason">
+                  <button data-v="" class="active flex-1" type="button">关</button>
+                  <button data-v="low" class="reason-on flex-1" type="button">低</button>
+                  <button data-v="medium" class="reason-on flex-1" type="button">中</button>
+                  <button data-v="high" class="reason-on flex-1" type="button">高</button>
+                </div>
+              </div>
+              <div class="flex gap-2.5">
+                <div class="min-w-0 flex-1"><div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">max_tokens</div><input class="input input-sm w-full" id="inpMaxTok" type="number" value="2048"></div>
+                <div class="min-w-0 flex-1"><div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">temperature</div><input class="input input-sm w-full" id="inpTemp" type="number" step="0.1" placeholder="默认"></div>
+              </div>
+              <div class="hint" id="reasonHint"></div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>伪装客户端</div>
+            <select class="select select-sm w-full" id="selAgent"></select>
+            <div class="hint mt-2" id="agentDesc"></div>
+          </div>
+
+          <div class="side-card">
+            <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>工具调用</div>
+            <div class="seg flex w-full" id="segTools">
+              <button data-v="0" class="active flex-1" type="button">关</button>
+              <button data-v="1" class="flex-1" type="button">强制</button>
+              <button data-v="2" class="flex-1" type="button">自动</button>
+            </div>
+            <div class="hint mt-2">内置 get_weather / calculator / search_web 三个工具定义。</div>
+            <button class="btn btn-ghost btn-sm mt-2.5 w-full" id="btnRunToolCase" type="button">运行工具用例</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ===== 请求测试 ===== -->
+    <div class="page" id="page-requestmode">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">请求测试</h1>
+          <p class="page-sub">按「渠道 × 模型 × 客户端」批量发请求测连通性。客户端自带原生协议，一条请求 = 一条真实客户端形状。</p>
+        </div>
+        <div class="flex shrink-0 gap-2">
+          <button class="btn btn-ghost btn-sm" id="rmStop" type="button" disabled>停止</button>
+          <button class="btn btn-primary btn-sm" id="rmRun" type="button" disabled>开始测试</button>
+        </div>
+      </div>
+
+      <div class="rt-grid">
+        <div class="rt-col">
+          <div class="card2">
+            <div class="card2-head">
+              <div class="card2-title flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>渠道与模型</div>
+              <button class="btn btn-ghost btn-sm" id="rmProvAll" type="button">全选</button>
+              <button class="btn btn-ghost btn-sm" id="rmProvNone" type="button">全不选</button>
+            </div>
+            <div class="card2-body">
+              <div id="rmProviders"></div>
+              <div class="hint">勾选要测的渠道，填模型名（逗号或换行分隔）；点「拉取」可从远端选模型。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rt-col">
+          <div class="card2">
+            <div class="card2-head">
+              <div class="card2-title flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>客户端伪装</div>
+              <button class="btn btn-ghost btn-sm" id="rmAgentAll" type="button">全选</button>
+              <button class="btn btn-ghost btn-sm" id="rmAgentNone" type="button">仅不伪装</button>
+            </div>
+            <div class="card2-body">
+              <div class="chips" id="rmAgents"></div>
+              <div class="mt-4 border-t border-dashed border-base-300 pt-3.5">
+                <div class="hint mb-2">「不伪装」基线打哪些协议端点（伪装客户端固定走自己的原生协议，不受这里影响）：</div>
+                <div class="chips" id="rmNoneProtos">
+                  <label class="chip"><input type="checkbox" class="checkbox checkbox-sm" value="auto" checked><span>跟随渠道协议</span></label>
+                  <label class="chip"><input type="checkbox" class="checkbox checkbox-sm" value="openai"><span>OpenAI 兼容 <em>/chat/completions</em></span></label>
+                  <label class="chip"><input type="checkbox" class="checkbox checkbox-sm" value="openai_responses"><span>OpenAI Responses <em>/responses</em></span></label>
+                  <label class="chip"><input type="checkbox" class="checkbox checkbox-sm" value="anthropic"><span>Anthropic 兼容 <em>/messages</em></span></label>
+                  <label class="chip"><input type="checkbox" class="checkbox checkbox-sm" value="gemini"><span>Gemini 兼容 <em>/models/…:generateContent</em></span></label>
+                </div>
+              </div>
+              <div class="hint mt-3.5">每个客户端 = 一条真实请求形状：claude_code 注入官方 system 标记、metadata.user_id 并追加 ?beta=true；codex 补 Originator / Session-Id / Thread-Id / X-Codex-*；gemini_cli 走 generateContent。</div>
+            </div>
+          </div>
+
+          <div class="card2">
+            <div class="card2-head">
+              <div class="card2-title flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>请求内容</div>
+              <button class="btn btn-sm" id="rmRandToggle" type="button" title="开启：每条请求从提示词库随机取一条；关闭：固定用下面的框">🎲 随机提问</button>
+            </div>
+            <div class="card2-body space-y-3">
+              <div>
+                <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">提示词（来自提示词库，可编辑）</div>
+                <select class="select select-sm w-full" id="rmPromptSel"><option value="">从提示词库选择…</option></select>
+              </div>
+              <textarea class="textarea textarea-sm w-full leading-relaxed" id="rmPrompt" rows="4" placeholder="输入有意义的测试问题…"></textarea>
+              <div class="hint" id="rmRandHint"></div>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">流式 SSE</div>
+                  <div class="seg flex w-full" id="rmStream"><button data-v="0" class="flex-1" type="button">关</button><button data-v="1" class="active flex-1" type="button">开</button></div>
+                </div>
+                <div>
+                  <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">思考深度</div>
+                  <select class="select select-sm w-full" id="rmReason"><option value="">关</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div><div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">max_tokens</div><input class="input input-sm w-full" id="rmMaxTok" type="number" value="512"></div>
+                <div><div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">temperature</div><input class="input input-sm w-full" id="rmTemp" type="number" step="0.1" placeholder="默认"></div>
+                <div><div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">单条超时 (秒)</div><input class="input input-sm w-full" id="rmTimeout" type="number" value="60" min="5" max="600"></div>
+              </div>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">执行方式</div>
+                  <div class="seg flex w-full" id="rmMode"><button data-v="seq" class="active flex-1" type="button">顺序</button><button data-v="par" class="flex-1" type="button">并发</button></div>
+                </div>
+                <div><div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">并发数</div><input class="input input-sm w-full" id="rmConc" type="number" value="4" min="1" max="32" disabled></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card2">
+        <div class="card2-head">
+          <div class="card2-title">测试结果</div>
+          <span class="text-[0.95rem] font-medium text-base-content/60" id="rmProgressText"></span>
+          <div class="flex-1"></div>
+          <div class="progress-track"><div class="progress-bar" id="rmProgressBar"></div></div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table" id="tblRm">
+            <thead class="text-[0.86rem] font-semibold text-base-content/60"><tr><th>#</th><th>接入点</th><th>模型</th><th>协议</th><th>客户端</th><th>状态</th><th>HTTP</th><th>首字</th><th>总耗时</th><th>tok/s</th><th>tokens</th><th>错误</th><th></th></tr></thead>
+            <tbody><tr><td colspan="13" class="empty">配置好后点「开始测试」</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 接入点 ===== -->
+    <div class="page" id="page-providers">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">接入点</h1>
+          <p class="page-sub">渠道、Base URL 与密钥。「本机存储」写进这台机器的数据库；「临时会话」只在当前标签页，刷新即清空。</p>
+        </div>
+        <button class="btn btn-primary btn-sm shrink-0" id="btnAddProvider" type="button">＋ 新建接入点</button>
+      </div>
+      <div class="card2">
+        <div class="overflow-x-auto">
+          <table class="table" id="tblProviders">
+            <thead class="text-[0.86rem] font-semibold text-base-content/60"><tr><th>名称</th><th>协议</th><th>Base URL</th><th>Key</th><th>备注</th><th class="w-36"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 提示词 ===== -->
+    <div class="page" id="page-prompts">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">提示词</h1>
+          <p class="page-sub">测试题库。请求测试开启「随机提问」时，每条请求从这里随机抽一道。</p>
+        </div>
+        <button class="btn btn-primary btn-sm shrink-0" id="btnAddPrompt" type="button">＋ 新建提示词</button>
+      </div>
+      <div class="card2">
+        <div class="overflow-x-auto">
+          <table class="table" id="tblPrompts">
+            <thead class="text-[0.86rem] font-semibold text-base-content/60"><tr><th class="w-48">标题</th><th>内容</th><th class="w-20"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 历史记录 ===== -->
+    <div class="page" id="page-history">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">历史记录</h1>
+          <p class="page-sub">每次请求的指标与详情；点「详情」可看请求体、响应，并做指纹检测。</p>
+        </div>
+        <button class="btn btn-ghost btn-sm shrink-0" id="btnRefreshHistory" type="button">刷新</button>
+      </div>
+      <div class="card2">
+        <div class="overflow-x-auto">
+          <table class="table" id="tblHistory">
+            <thead class="text-[0.86rem] font-semibold text-base-content/60"><tr><th>时间</th><th>接入点</th><th>模型</th><th>模式</th><th>伪装</th><th>思考</th><th>状态</th><th>连接</th><th>首字</th><th>总耗时</th><th>tok/s</th><th>tokens</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 统计 ===== -->
+    <div class="page" id="page-stats">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">统计</h1>
+          <p class="page-sub">按「接入点 · 模型 · 模式」聚合：平均首字、最快最慢、平均 tok/s。</p>
+        </div>
+        <button class="btn btn-ghost btn-sm shrink-0" id="btnRefreshStats" type="button">刷新</button>
+      </div>
+      <div class="card2">
+        <div class="overflow-x-auto">
+          <table class="table" id="tblStats">
+            <thead class="text-[0.86rem] font-semibold text-base-content/60"><tr><th>组合</th><th>次数</th><th>成功</th><th>平均首字</th><th>最快 / 最慢首字</th><th>平均总耗时</th><th>平均 tok/s</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- ===== 判断模型 ===== -->
+    <div class="page" id="page-decision">
+      <div class="page-head">
+        <div class="min-w-0">
+          <h1 class="page-title">判断模型</h1>
+          <p class="page-sub">LingDT-Decision / System One 决策模型：单选 choice、判断 noul、打分 score、多选 multi-choice、信息抽取 extract，支持按序决策 DAG。与普通大模型测试完全独立。</p>
+        </div>
+        <button class="btn btn-primary btn-sm shrink-0" id="btnAddDecisionProvider" type="button">＋ 添加供应商</button>
+      </div>
+
+      <div class="card2">
+        <div class="card2-head">
+          <div class="card2-title flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg>供应商</div>
+        </div>
+        <div class="card2-body">
+          <div id="dcProviders"></div>
+          <div class="hint">判断模型走自己的接入点（<span class="mono">POST {BaseURL}/systemone</span>），与「接入点」页的普通大模型渠道互不影响。</div>
+        </div>
+      </div>
+
+      <div class="card2">
+        <div class="card2-head">
+          <div class="card2-title flex-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>判断任务</div>
+          <button class="btn btn-ghost btn-sm" id="dcJsonToggle" type="button">JSON 模式</button>
+          <button class="btn btn-ghost btn-sm" id="dcLoadSample" type="button">载入示例</button>
+        </div>
+        <div class="card2-body space-y-4">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">供应商</div>
+              <select class="select select-sm w-full" id="dcProvider"><option value="">— 选择供应商 —</option></select>
+            </div>
+            <div>
+              <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">模型路由</div>
+              <div class="flex gap-2">
+                <input class="input input-sm min-w-0 flex-1" id="dcModel" placeholder="lingdt-decision-1.1-4b" list="dcModelList">
+                <datalist id="dcModelList"></datalist>
+                <button class="btn btn-ghost btn-sm btn-square" id="dcFetchModels" type="button" title="从供应商拉取模型列表">⟳</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center gap-2">
+              <span class="text-[0.92rem] font-medium text-base-content/60">state（待判断的材料）</span>
+              <span class="hint">纯文本或 JSON（对象 / 数组）均可</span>
+            </div>
+            <textarea class="textarea textarea-sm w-full font-mono leading-relaxed" id="dcState" rows="3" placeholder="例如：同一笔订单被扣款两次，客服承诺 3 个工作日内退款，一周过去仍未到账。"></textarea>
+          </div>
+
+          <div id="dcBuilder">
+            <div class="mb-2 flex items-center gap-2">
+              <span class="text-[0.92rem] font-medium text-base-content/60">questions（1～32 个问题）</span>
+              <div class="flex-1"></div>
+              <button class="btn btn-ghost btn-sm" id="dcAddQuestion" type="button">＋ 添加问题</button>
+            </div>
+            <div class="space-y-3" id="dcQuestions"></div>
+          </div>
+
+          <div id="dcJsonWrap" class="hidden">
+            <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">原始请求体（state / questions / options）</div>
+            <textarea class="textarea textarea-sm w-full font-mono leading-relaxed" id="dcJson" rows="14" spellcheck="false"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button class="btn btn-primary btn-sm" id="dcRun" type="button">开始判断</button>
+            <span class="hint" id="dcHint">一次请求最多 32 个问题；问题 ID 只能用字母数字下划线连字符（1～64 位）</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card2" id="dcResultCard">
+        <div class="card2-head">
+          <div class="card2-title flex-1">判断结果</div>
+          <span class="text-[0.9rem] text-base-content/60" id="dcResultMeta"></span>
+        </div>
+        <div class="card2-body" id="dcResult">
+          <div class="empty">填好供应商、模型、state 和问题后点「开始判断」</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog class="modal" id="modalDlg"><div class="modal-box" id="modalBody"></div></dialog>
+<input type="file" id="fileInput" class="hidden" accept="image/*" multiple>
+
+<script>
+/* ================= 基础 ================= */
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const api=async(p,opt)=>{const r=await fetch(p,opt);if(!r.ok)throw new Error(await r.text());return r.json()};
+const esc=s=>{const d=document.createElement('div');d.textContent=s??'';return d.innerHTML};
+const badge=(kind,text)=>`<span class="badge badge-sm badge-${kind}">${esc(text)}</span>`;
+const spinner='<span class="loading loading-spinner loading-xs"></span>';
+const uid=()=> (crypto.randomUUID?crypto.randomUUID():('id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)));
+let providers=[],prompts=[],agents=[];
+let pendingImages=[],chatHistory=[];
+let segStream=1,segReason='',segTools=0;
+let ws=null,busy=false;
+
+/* ================= 数据模式：本地（默认）/ 在线 ================= */
+const MODE_KEY='mt-mode';
+let appMode=localStorage.getItem(MODE_KEY)==='online'?'online':'local';
+const mem={providers:[],prompts:[],runs:[],decisionProviders:[]};   // 临时会话的内存数据，不落库
+
+const store={
+  online:()=>appMode==='online',
+  async providers(){
+    if(!this.online())return api('/api/providers');
+    return mem.providers;
+  },
+  async saveProvider(p){
+    if(!this.online())
+      return api('/api/providers',{method:p.id?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+    if(!p.id){p.id=uid();p.createdAt=new Date().toISOString();mem.providers.unshift(p);}
+    else{const i=mem.providers.findIndex(x=>x.id===p.id);if(i>=0)mem.providers[i]={...mem.providers[i],...p};}
+    return p;
+  },
+  async deleteProvider(id){
+    if(!this.online())return api('/api/providers?id='+id,{method:'DELETE'});
+    mem.providers=mem.providers.filter(x=>x.id!==id);
+  },
+  async prompts(){
+    if(!this.online())return api('/api/prompts');
+    if(!mem.prompts.length){try{mem.prompts=await api('/api/prompts')}catch(_){mem.prompts=[]}}
+    return mem.prompts;
+  },
+  async savePrompt(p){
+    if(!this.online())
+      return api('/api/prompts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+    p.id=uid();p.createdAt=new Date().toISOString();mem.prompts.unshift(p);
+    return p;
+  },
+  async deletePrompt(id){
+    if(!this.online())return api('/api/prompts?id='+id,{method:'DELETE'});
+    mem.prompts=mem.prompts.filter(x=>x.id!==id);
+  },
+  async history(){
+    if(!this.online())return api('/api/history');
+    return [...mem.runs].reverse();
+  },
+  async run(id){
+    if(!this.online())return api('/api/run?id='+id);
+    return mem.runs.find(r=>r.id===id)||null;
+  },
+  addRun(r){if(this.online())mem.runs.push(r)},
+  async stats(){
+    if(!this.online())return api('/api/stats');
+    return computeStats(mem.runs);
+  },
+  async models(p){
+    if(this.online())
+      return api('/api/models',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p})});
+    return api('/api/models?providerId='+p.id);
+  },
+  // ---------- 判断模型供应商（独立于普通大模型） ----------
+  async decisionProviders(){
+    if(!this.online())return api('/api/decision-providers');
+    return mem.decisionProviders;
+  },
+  async saveDecisionProvider(p){
+    if(!this.online())
+      return api('/api/decision-providers',{method:p.id?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+    if(!p.id){p.id=uid();p.createdAt=new Date().toISOString();mem.decisionProviders.unshift(p);}
+    else{const i=mem.decisionProviders.findIndex(x=>x.id===p.id);if(i>=0)mem.decisionProviders[i]={...mem.decisionProviders[i],...p};}
+    return p;
+  },
+  async deleteDecisionProvider(id){
+    if(!this.online())return api('/api/decision-providers?id='+id,{method:'DELETE'});
+    mem.decisionProviders=mem.decisionProviders.filter(x=>x.id!==id);
+  },
+  async decisionModels(p){
+    if(this.online())
+      return api('/api/decision-models',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:p})});
+    return api('/api/decision-models?providerId='+p.id);
+  },
+  // 请求里内联带上接入点（临时会话），并标记不落库
+  reqProvider:id=>store.online()?providers.find(x=>x.id===id):undefined,
+};
+function computeStats(runs){
+  const m=new Map();
+  runs.forEach(r=>{
+    const key=`${r.providerName} · ${r.model} · ${r.mode}`;
+    let a=m.get(key);
+    if(!a){a={key,count:0,okCount:0,avgFirst:0,avgTotal:0,avgTps:0,minFirst:Infinity,maxFirst:0};m.set(key,a)}
+    a.count++;
+    if(r.ok){
+      a.okCount++;a.avgFirst+=r.firstByteMs||0;a.avgTotal+=r.totalMs||0;a.avgTps+=r.tps||0;
+      a.minFirst=Math.min(a.minFirst,r.firstByteMs||0);a.maxFirst=Math.max(a.maxFirst,r.firstByteMs||0);
+    }
+  });
+  return [...m.values()].map(a=>{
+    if(a.okCount>0){a.avgFirst/=a.okCount;a.avgTotal/=a.okCount;a.avgTps/=a.okCount}
+    if(a.minFirst===Infinity)a.minFirst=0;
+    return a;
+  });
+}
+function applyModeUI(){
+  const on=appMode==='online';
+  $$('#modeSwitch .mode-btn').forEach(b=>b.classList.toggle('on',b.dataset.mode===appMode));
+  $('#modeDesc').textContent=on
+    ?'临时会话：接入点、密钥、提示词、历史只在当前标签页，不保存'
+    :'本机存储：接入点、密钥、提示词、历史全部写进本机数据库';
+  $('#modeBanner').classList.toggle('hidden',!on);
+  const tm=$('#topbarMode');tm.textContent=on?'临时会话':'本机存储';tm.className='badge badge-sm '+(on?'badge-warning':'badge-ghost');
+  $('#themeBtn').textContent=document.documentElement.dataset.theme==='mt-dark'?'☀️':'🌙';
+  $('#footMeta').innerHTML=on?'数据不保存<br><span class="mono">仅当前标签页</span>':'数据存本机<br><span class="mono">data/model-test.db</span>';
+}
+$('#modeSwitch').onclick=async e=>{
+  const b=e.target.closest('.mode-btn');if(!b||b.dataset.mode===appMode)return;
+  appMode=b.dataset.mode;localStorage.setItem(MODE_KEY,appMode);
+  applyModeUI();
+  await reloadAll();
+};
+
+/* ================= 主题 ================= */
+function applyTheme(t){
+  document.documentElement.dataset.theme=t==='dark'?'mt-dark':'mt-light';
+  localStorage.setItem('mt-theme',t);
+  applyModeUI();
+}
+$('#themeBtn').onclick=()=>applyTheme(document.documentElement.dataset.theme==='mt-dark'?'light':'dark');
+applyTheme(localStorage.getItem('mt-theme')||'light');
+
+/* ================= 侧栏收起 / 手机抽屉 ================= */
+const SIDEBAR_KEY='mt-sidebar';
+$('#app').dataset.sidebar=localStorage.getItem(SIDEBAR_KEY)==='collapsed'?'collapsed':'expanded';
+$('#sidebarToggle').onclick=()=>{
+  const a=$('#app');const next=a.dataset.sidebar==='collapsed'?'expanded':'collapsed';
+  a.dataset.sidebar=next;localStorage.setItem(SIDEBAR_KEY,next);
+};
+const setDrawer=open=>{$('#app').dataset.drawer=open?'open':'closed'};
+$('#menuBtn').onclick=()=>setDrawer(true);
+$('#drawerBackdrop').onclick=()=>setDrawer(false);
+$$('#nav .nav-item').forEach(n=>n.addEventListener('click',()=>{if(window.innerWidth<1024)setDrawer(false)}));
+
+/* 手机：聊天参数面板 = 底部抽屉 */
+const setSheet=open=>{
+  $('#chat').dataset.sheet=open?'open':'closed';
+  $('#sheetBackdrop').classList.toggle('hidden',!open);
+};
+$('#btnSheet').onclick=()=>setSheet(true);
+$('#btnSheetClose').onclick=()=>setSheet(false);
+$('#sheetBackdrop').onclick=()=>setSheet(false);
+
+/* ================= 导航 ================= */
+const PAGE_TITLE={chat:'测试',providers:'接入点',prompts:'提示词',requestmode:'请求测试',history:'历史记录',stats:'统计',decision:'判断模型'};
+const PAGE_LOADERS={history:()=>loadHistory(),stats:()=>loadStats(),providers:()=>loadProviders(),prompts:()=>loadPrompts(),requestmode:()=>rmOnShow(),decision:()=>dcOnShow()};
+$('#nav').addEventListener('click',e=>{
+  const n=e.target.closest('.nav-item');if(!n)return;
+  $$('#nav .nav-item').forEach(x=>x.classList.toggle('active',x===n));
+  $$('.page,.page-full').forEach(p=>p.classList.remove('active'));
+  $('#page-'+n.dataset.page).classList.add('active');
+  $('#topbarTitle').textContent=PAGE_TITLE[n.dataset.page]||'';
+  PAGE_LOADERS[n.dataset.page]?.();
+});
+
+/* ================= 弹窗 ================= */
+function openModal(html,wide){
+  const b=$('#modalBody');b.innerHTML=html;b.classList.toggle('wide',!!wide);
+  const d=$('#modalDlg');if(!d.open)d.showModal();
+}
+function closeModal(){const d=$('#modalDlg');if(d.open)d.close()}
+$('#modalDlg').addEventListener('click',e=>{if(e.target===$('#modalDlg'))closeModal()});
+
+/* ================= 接入点 ================= */
+const PROTO_LABEL={openai:'OpenAI 兼容',openai_responses:'OpenAI Responses',anthropic:'Anthropic 兼容',gemini:'Gemini 兼容'};
+async function loadProviders(){
+  providers=await store.providers();
+  const tb=$('#tblProviders tbody');tb.innerHTML='';
+  if(!providers.length)tb.innerHTML=`<tr><td colspan="6" class="empty">${store.online()?'临时会话：还没有接入点，点右上角新建（不会保存）':'还没有接入点，点右上角新建'}</td></tr>`;
+  providers.forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="font-semibold">${esc(p.name)}</td>
+      <td>${badge('ghost',PROTO_LABEL[p.protocol]||p.protocol)}</td>
+      <td class="mono max-w-80 truncate">${esc(p.baseURL)}</td>
+      <td class="mono">${p.apiKey?esc(p.apiKey.slice(0,6))+'…':'—'}</td>
+      <td class="text-base-content/60">${esc(p.note||'')}</td>
+      <td><button class="btn btn-ghost btn-sm" data-edit="${p.id}">编辑</button> <button class="btn btn-error btn-outline btn-sm" data-del="${p.id}">删</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.onclick=async e=>{
+    const ed=e.target.dataset.edit,dl=e.target.dataset.del;
+    if(ed)editProvider(providers.find(x=>x.id===ed));
+    if(dl){await store.deleteProvider(dl);loadProviders()}
+  };
+  const s=$('#selProvider');const cur=s.value;s.innerHTML='<option value="">— 选择接入点 —</option>';
+  providers.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=`${p.name} · ${PROTO_LABEL[p.protocol]}`;s.appendChild(o)});
+  if(cur&&providers.some(p=>p.id===cur))s.value=cur;
+  syncHead();
+  rmOnShow();
+}
+function editProvider(p){
+  openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">${p?'编辑接入点':'新建接入点'}</h3>
+    <div class="space-y-3.5">
+      <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">名称</label><input class="input input-sm w-full" id="f-name" value="${esc(p?.name||'')}" placeholder="例如 my-relay"></div>
+      <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">协议</label><select class="select select-sm w-full" id="f-proto">${Object.entries(PROTO_LABEL).map(([k,v])=>`<option value="${k}" ${p?.protocol===k?'selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">Base URL</label><input class="input mono w-full" id="f-url" value="${esc(p?.baseURL||'')}" placeholder="https://api.example.com/v1"></div>
+      <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">API Key ${p?'（留空保持不变）':''}</label><input class="input input-sm w-full" id="f-key" type="password" placeholder="sk-…"></div>
+      <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">备注</label><input class="input input-sm w-full" id="f-note" value="${esc(p?.note||'')}"></div>
+    </div>
+    <div class="modal-action"><button class="btn btn-ghost" onclick="closeModal()">取消</button><button class="btn btn-primary" id="f-save">保存</button></div>`);
+  $('#f-save').onclick=async()=>{
+    const body={name:$('#f-name').value,protocol:$('#f-proto').value,baseURL:$('#f-url').value,apiKey:$('#f-key').value,note:$('#f-note').value};
+    if(p)body.id=p.id;
+    if(store.online()&&p&&!body.apiKey)delete body.apiKey;
+    await store.saveProvider(body);
+    closeModal();loadProviders();
+  };
+}
+$('#btnAddProvider').onclick=()=>editProvider(null);
+$('#selProvider').onchange=()=>{syncHead();$('#selModelList').innerHTML='<option value="">从远端选择模型…</option>'};
+$('#inpModel').oninput=syncHead;
+function syncHead(){
+  const p=providers.find(x=>x.id===$('#selProvider').value);
+  $('#headProvider').textContent=p?p.name:'未选择接入点';
+  $('#headModel').textContent=$('#inpModel').value.trim()||'—';
+  const a=agents.find(x=>x.name===$('#selAgent').value);
+  $('#headAgent').innerHTML=(a&&a.name!=='none')?badge('primary','🕶 '+a.name):'';
+}
+
+/* ================= 模型列表 ================= */
+$('#btnFetchModels').onclick=async()=>{
+  const p=providers.find(x=>x.id===$('#selProvider').value);
+  if(!p)return flash('请先选择接入点','err');
+  $('#btnFetchModels').disabled=true;
+  try{
+    const models=await store.models(p);
+    const s=$('#selModelList');s.innerHTML='<option value="">从远端选择模型…</option>';
+    models.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;s.appendChild(o)});
+    flash(models.length?`获取到 ${models.length} 个模型`:'远端未返回模型',models.length?'ok':'err');
+  }catch(e){flash('获取失败: '+e.message,'err')}
+  $('#btnFetchModels').disabled=false;
+};
+$('#selModelList').onchange=e=>{if(e.target.value){$('#inpModel').value=e.target.value;syncHead()}};
+
+/* ================= 提示词 ================= */
+async function loadPrompts(){
+  prompts=await store.prompts();
+  const tb=$('#tblPrompts tbody');tb.innerHTML='';
+  if(!prompts.length)tb.innerHTML='<tr><td colspan="3" class="empty">提示词库为空</td></tr>';
+  prompts.forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="font-semibold">${esc(p.title)}</td>
+      <td class="max-w-4xl text-[0.9rem] leading-relaxed whitespace-normal text-base-content/65">${esc(p.content)}</td>
+      <td><button class="btn btn-error btn-outline btn-sm" data-del="${p.id}">删</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.onclick=async e=>{if(e.target.dataset.del){await store.deletePrompt(e.target.dataset.del);loadPrompts()}};
+  const s=$('#selPrompt');s.innerHTML='<option value="">内置提示词…</option>';
+  prompts.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.title;s.appendChild(o)});
+  const rs=$('#rmPromptSel');rs.innerHTML='<option value="">从提示词库选择…</option>';
+  prompts.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.title;rs.appendChild(o)});
+  const rp=$('#rmPrompt');if(!rp.value&&prompts.length)rp.value=prompts[0].content;
+  rmRandRefresh();
+}
+$('#btnAddPrompt').onclick=()=>openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">新建提示词</h3>
+  <div class="space-y-3.5">
+    <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">标题</label><input class="input input-sm w-full" id="p-title"></div>
+    <div><label class="mb-1.5 block text-[0.92rem] font-medium text-base-content/60">内容</label><textarea class="textarea w-full" id="p-content" rows="6"></textarea></div>
+  </div>
+  <div class="modal-action"><button class="btn btn-ghost" onclick="closeModal()">取消</button><button class="btn btn-primary" id="p-save">保存</button></div>`);
+$('#modalBody').addEventListener('click',async e=>{
+  if(e.target.id!=='p-save')return;
+  await store.savePrompt({title:$('#p-title').value,content:$('#p-content').value});
+  closeModal();loadPrompts();
+});
+$('#selPrompt').onchange=e=>{
+  const p=prompts.find(x=>x.id===e.target.value);
+  if(p){$('#inputBox').value=p.content;e.target.value='';$('#inputBox').focus()}
+};
+
+/* ================= 伪装客户端 ================= */
+async function loadAgents(){
+  agents=await api('/api/agents');
+  const s=$('#selAgent');s.innerHTML='';
+  agents.forEach(a=>{const o=document.createElement('option');o.value=a.name;o.textContent=a.name;if(a.name==='none')o.selected=true;s.appendChild(o)});
+  const upd=()=>{const a=agents.find(x=>x.name===$('#selAgent').value);$('#agentDesc').textContent=a?.description||'';syncHead()};
+  s.onchange=upd;upd();
+  renderRmAgents();
+}
+
+/* ================= 附图 ================= */
+$('#btnAttach').onclick=()=>$('#fileInput').click();
+$('#fileInput').onchange=e=>{
+  [...e.target.files].forEach(f=>{
+    const rd=new FileReader();
+    rd.onload=()=>{pendingImages.push({mime:f.type||'image/png',base64:rd.result.split(',')[1],filename:f.name,dataUrl:rd.result});renderImgs()};
+    rd.readAsDataURL(f);
+  });
+  e.target.value='';
+};
+function renderImgs(){
+  const box=$('#imgStrip');box.innerHTML='';
+  pendingImages.forEach((im,i)=>{
+    const d=document.createElement('div');d.className='relative';
+    d.innerHTML=`<img src="${im.dataUrl}" title="${esc(im.filename)}"><button class="rm" type="button">×</button>`;
+    d.querySelector('.rm').onclick=()=>{pendingImages.splice(i,1);renderImgs()};
+    box.appendChild(d);
+  });
+}
+
+/* ================= 分段开关 ================= */
+function bindSeg(sel,cb){
+  const el=$(sel);if(!el)return;
+  el.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    [...el.children].forEach(x=>x.classList.toggle('active',x===b));
+    cb(b.dataset.v);
+  };
+}
+bindSeg('#segStream',v=>segStream=+v);
+bindSeg('#segReason',v=>{segReason=v;updateReasonHint()});
+bindSeg('#segTools',v=>segTools=+v);
+function updateReasonHint(){
+  const map={'':'关闭：不发送任何思考参数','low':'低：OpenAI effort=low / Anthropic budget=1024 / Gemini 1024','medium':'中：OpenAI effort=medium / Anthropic budget=4096 / Gemini 8192','high':'高：OpenAI effort=high / Anthropic budget=16384 / Gemini 24576'};
+  $('#reasonHint').textContent=map[segReason]||map[''];
+}
+updateReasonHint();
+
+/* ================= 指标 ================= */
+function setMetric(id,num,unit,sub,state){
+  const el=$('#'+id);if(!el)return;
+  el.querySelector('.num').textContent=(num==null||num==='')?'–':num;
+  const u=el.querySelector('.unit');if(u)u.textContent=unit||'';
+  if(sub!=null){const s=$('#ms-'+id.slice(3));if(s)s.textContent=sub}
+  el.classList.remove('ok','slow','bad','accent','purple');
+  if(state)el.classList.add(state);
+  el.classList.add('hot');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('hot'),1000);
+}
+function resetMetrics(){
+  ['conn','first','total','tps','pin','pout','chunks','reason','http'].forEach(k=>{
+    const el=$('#mc-'+k);if(!el)return;
+    el.querySelector('.num').textContent='–';
+    el.classList.remove('ok','slow','bad','accent','purple','hot');
+  });
+  const defs={conn:'握手',first:'首块',total:'完整',tps:'速率',pin:'prompt',pout:'completion',chunks:'SSE',reason:'reasoning',http:'状态码'};
+  Object.entries(defs).forEach(([k,v])=>{$('#ms-'+k).textContent=v});
+}
+function renderMetrics(m){
+  if(m.connectMs!=null&&m.connectMs>=0)
+    setMetric('mc-conn',Math.round(m.connectMs),'ms','握手',m.connectMs<300?'ok':m.connectMs<1000?'slow':'bad');
+  if(m.firstByteMs!=null&&m.firstByteMs>0)
+    setMetric('mc-first',Math.round(m.firstByteMs),'ms','首块',m.firstByteMs<800?'ok':m.firstByteMs<2500?'slow':'bad');
+  if(m.totalMs!=null)
+    setMetric('mc-total',Math.round(m.totalMs),'ms','完整','accent');
+  if(m.tps)
+    setMetric('mc-tps',m.tps.toFixed(1),'tok/s','速率','ok');
+  if(m.promptTokens!=null)
+    setMetric('mc-pin',m.promptTokens,'t','prompt','purple');
+  if(m.completionTokens!=null)
+    setMetric('mc-pout',m.completionTokens,'t','completion','purple');
+  if(m.chunks)
+    setMetric('mc-chunks',m.chunks,'块','SSE');
+  if(m.reasoningMs)
+    setMetric('mc-reason',Math.round(m.reasoningMs),'ms','reasoning','purple');
+  if(m.statusCode)
+    setMetric('mc-http',m.statusCode,'',m.statusCode===200?'OK':'失败',m.statusCode===200?'ok':'bad');
+}
+
+/* ================= 聊天 ================= */
+function addMsg(cls,text,tag){
+  const ph=$('#msgs .placeholder');if(ph)ph.remove();
+  const d=document.createElement('div');d.className='msg '+cls;
+  if(tag){const t=document.createElement('div');t.className='tag';t.textContent=tag;d.appendChild(t)}
+  d.appendChild(document.createTextNode(text??''));
+  $('#msgs').appendChild(d);scrollMsgs();
+  return d;
+}
+function scrollMsgs(){$('#msgs').scrollTop=1e9}
+function flash(text,cls){
+  const s=$('#sendState');s.textContent=text;
+  s.className='max-w-96 truncate text-[0.92rem] '+(cls==='ok'?'text-success':cls==='err'?'text-error':cls==='busy'?'text-primary':'text-base-content/60');
+  clearTimeout(s._t);
+  if(cls==='ok'||cls==='err')s._t=setTimeout(()=>{if(s.textContent===text){s.textContent='';s.className='max-w-96 truncate text-[0.92rem] font-medium text-base-content/60'}},3500);
+}
+function ensureWS(){return new Promise((res,rej)=>{
+  if(ws&&ws.readyState===1)return res();
+  ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=res;
+  ws.onerror=()=>rej(new Error('WebSocket 连接失败'));
+  ws.onclose=()=>{ws=null};
+})}
+function detectModeLocal(req){
+  if(req.tools&&req.tools.length)return req.stream?'tool_stream':'tool';
+  if(req.messages.some(m=>m.images&&m.images.length))return 'vision';
+  return req.stream?'chat_stream':'chat';
+}
+
+const TOOLS=[
+  {name:'get_weather',description:'查询指定城市当前天气',parameters:{type:'object',properties:{city:{type:'string',description:'城市名'},unit:{type:'string',enum:['c','f']}},required:['city']}},
+  {name:'calculator',description:'计算数学表达式',parameters:{type:'object',properties:{expression:{type:'string'}},required:['expression']}},
+  {name:'search_web',description:'网页搜索',parameters:{type:'object',properties:{query:{type:'string'}},required:['query']}}
+];
+
+async function send(){
+  if(busy)return;
+  const text=$('#inputBox').value.trim();
+  if(!text&&!pendingImages.length)return;
+  const pid=$('#selProvider').value;
+  const prov=providers.find(x=>x.id===pid);
+  if(!prov)return flash('请先在右侧选择接入点','err');
+  const model=$('#inpModel').value.trim();
+  if(!model)return flash('请填写模型名','err');
+
+  busy=true;$('#btnSend').disabled=true;
+  $('#statusDot').classList.add('live');
+  $('#inputBox').value='';
+
+  addMsg('user',text||'[图片]');
+  const imgsThisTurn=pendingImages.slice();
+  if(imgsThisTurn.length)addMsg('user',imgsThisTurn.map(x=>'🖼 '+x.filename).join('  '),'附图');
+  chatHistory.push({role:'user',content:text});
+  if(imgsThisTurn.length)chatHistory[chatHistory.length-1].content=(text||'[图片]')+` [附图x${imgsThisTurn.length}]`;
+  pendingImages=[];renderImgs();
+
+  const tempV=$('#inpTemp').value;
+  const req={
+    providerId:pid,model:model,stream:!!segStream,
+    messages:chatHistory.map(m=>({role:m.role,content:m.content})),
+    maxTokens:+$('#inpMaxTok').value||undefined,
+    temperature:tempV===''?undefined:+tempV,
+    agentPreset:$('#selAgent').value,
+    reasoning:segReason
+  };
+  if(imgsThisTurn.length)
+    req.messages[req.messages.length-1].images=imgsThisTurn.map(x=>({mime:x.mime,base64:x.base64,filename:x.filename}));
+  if(segTools===1){req.tools=TOOLS;req.toolChoice={type:'function',function:{name:'get_weather'}}}
+  if(segTools===2)req.tools=TOOLS;
+  if(store.online()){req.provider=prov;req.ephemeral=true}
+
+  resetMetrics();
+  const bubble=addMsg('assistant','','assistant');bubble.classList.add('streaming');
+  let acc='',reasoningBubble=null,reasoningAcc='';
+  let wsMetrics=null,wsFinal=null;
+  flash('请求中…','busy');
+
+  try{
+    await ensureWS();
+    const onEv=ev=>{
+      if(ev.type==='delta'){acc+=ev.text;bubble.textContent=acc;scrollMsgs()}
+      else if(ev.type==='reasoning'){
+        if(!reasoningBubble)reasoningBubble=addMsg('reasoning','','thinking');
+        reasoningAcc+=ev.text;reasoningBubble.textContent=reasoningAcc;scrollMsgs();
+      }else if(ev.type==='metrics'){
+        wsMetrics=ev;renderMetrics(ev);
+        if(ev.errorText){flash('失败: '+ev.errorText.slice(0,70),'err');addMsg('error',ev.errorText)}
+      }else if(ev.type==='tool_calls'&&ev.toolCalls?.length){
+        ev.toolCalls.forEach(tc=>addMsg('toolcall',`🔧 ${tc.name}(${tc.args})`,'tool call'));
+      }else if(ev.type==='error'){
+        addMsg('error',ev.errorText||'未知错误');flash('失败','err');
+      }
+    };
+    const handler=e=>{try{onEv(JSON.parse(e.data))}catch(_){}};
+    ws.addEventListener('message',handler);
+    ws.send(JSON.stringify(req));
+
+    await new Promise(res=>{
+      const h=e=>{
+        let ev;try{ev=JSON.parse(e.data)}catch(_){return}
+        if(ev.type!=='done'&&ev.type!=='error')return;
+        ws.removeEventListener('message',h);res();
+        wsFinal=ev;
+        if(ev.type==='done'){
+          if(ev.responseText&&acc==='')bubble.textContent=ev.responseText;
+          if(ev.toolCalls?.length){
+            ev.toolCalls.forEach(tc=>{
+              addMsg('toolcall',`🔧 ${tc.name}(${tc.args})`,'tool call');
+              chatHistory.push({role:'assistant',content:`[tool_call] ${tc.name}(${tc.args})`});
+            });
+          }
+          if(acc)chatHistory.push({role:'assistant',content:acc});
+          flash('完成','ok');
+        }
+      };
+      ws.addEventListener('message',h);
+    });
+    ws.removeEventListener('message',handler);
+    bubble.classList.remove('streaming');
+  }catch(err){
+    addMsg('error',String(err));flash('失败','err');bubble.classList.remove('streaming');
+  }
+
+  // 临时会话：自己在前端攒一条记录（后端不落库）
+  if(store.online()&&wsMetrics){
+    store.addRun({
+      id:wsMetrics.runId||uid(),providerId:pid,providerName:prov.name,model,protocol:prov.protocol,
+      mode:detectModeLocal(req),stream:req.stream,reasoning:req.reasoning,agentPreset:req.agentPreset,
+      ok:!wsMetrics.errorText,errorText:wsMetrics.errorText||'',
+      connectMs:wsMetrics.connectMs||0,firstByteMs:wsMetrics.firstByteMs||0,totalMs:wsMetrics.totalMs||0,
+      tps:wsMetrics.tps||0,promptTokens:wsMetrics.promptTokens||0,completionTokens:wsMetrics.completionTokens||0,
+      totalTokens:wsMetrics.totalTokens||0,chunks:wsMetrics.chunks||0,reasoningMs:wsMetrics.reasoningMs||0,
+      statusCode:wsMetrics.statusCode||0,
+      requestJSON:wsFinal?.requestJSON||'',responseText:wsFinal?.responseText||acc,
+      toolCallsJSON:wsFinal?.toolCalls?.length?JSON.stringify(wsFinal.toolCalls):'',
+      createdAt:new Date().toISOString()
+    });
+  }
+
+  busy=false;$('#btnSend').disabled=false;
+  $('#statusDot').classList.remove('live');
+}
+$('#btnSend').onclick=send;
+$('#inputBox').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}
+});
+$('#btnClear').onclick=()=>{
+  chatHistory=[];$('#msgs').innerHTML='<div class="placeholder"><b class="mb-1 block text-[1.1rem] font-semibold text-base-content/70">会话已清空</b><span>输入提示词开始新一轮测试</span></div>';
+  resetMetrics();flash('');
+};
+$('#btnRunToolCase').onclick=()=>{
+  const p=prompts.find(x=>x.title==='工具调用验证')||prompts[0];
+  if(!p)return flash('提示词库为空','err');
+  $('#inputBox').value=p.content;
+  segTools=1;
+  [...$('#segTools').children].forEach(b=>b.classList.toggle('active',b.dataset.v==='1'));
+  send();
+};
+
+/* ================= 详情弹窗 ================= */
+async function showRunDetail(id){
+  try{
+    const r=await store.run(id);
+    if(!r)throw new Error('记录不存在（临时会话下刷新页面会清空）');
+    openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">测试详情</h3>
+      <div class="mb-4 flex flex-wrap gap-1.5">
+        ${badge('primary',r.providerName)}
+        <span class="mono text-base-content/60">${esc(r.model)}</span>
+        ${badge('ghost',(MODE_LABEL[r.mode]||r.mode)+(r.stream?' ·SSE':''))}
+        ${r.agentPreset&&r.agentPreset!=='none'?badge('primary',r.agentPreset):''}
+        ${badge('ghost',PROTO_LABEL[r.protocol]||r.protocol||'')}
+        ${badge(r.ok?'success':'error',r.ok?'成功':'失败')}
+      </div>
+      <div class="dgrid">
+        <div class="kv"><span class="kv-k">连接延迟</span><b>${r.connectMs>=0?Math.round(r.connectMs)+' ms':'—'}</b></div>
+        <div class="kv"><span class="kv-k">首字延迟</span><b>${Math.round(r.firstByteMs)} ms</b></div>
+        <div class="kv"><span class="kv-k">总耗时</span><b>${Math.round(r.totalMs)} ms</b></div>
+        <div class="kv"><span class="kv-k">生成速度</span><b>${r.tps?r.tps.toFixed(1)+' tok/s':'—'}</b></div>
+        <div class="kv"><span class="kv-k">输入 tokens</span><b>${r.promptTokens||0}</b></div>
+        <div class="kv"><span class="kv-k">输出 tokens</span><b>${r.completionTokens||0}</b></div>
+        <div class="kv"><span class="kv-k">总 tokens</span><b>${r.totalTokens||0}</b></div>
+        <div class="kv"><span class="kv-k">分块数</span><b>${r.chunks||'—'}</b></div>
+        <div class="kv"><span class="kv-k">思考首块</span><b>${r.reasoningMs?Math.round(r.reasoningMs)+' ms':'—'}</b></div>
+        <div class="kv"><span class="kv-k">思考深度</span><b>${REASON_LABEL[r.reasoning]||'—'}</b></div>
+        <div class="kv"><span class="kv-k">HTTP</span><b>${r.statusCode||'—'}</b></div>
+        <div class="kv"><span class="kv-k">时间</span><b>${new Date(r.createdAt).toLocaleString()}</b></div>
+      </div>
+      ${r.errorText?`<div class="pre mb-3.5 text-error">${esc(r.errorText)}</div>`:''}
+      <div class="mb-1.5 text-[0.92rem] font-medium text-base-content/60">响应</div>
+      <div class="pre">${esc(r.responseText||'(空)')}</div>
+      ${r.toolCallsJSON?`<div class="mt-3.5 mb-1.5 text-[0.92rem] font-medium text-base-content/60">Tool Calls</div><div class="pre">${esc(r.toolCallsJSON)}</div>`:''}
+      ${r.providerId&&r.model?`
+      <div class="mt-4 mb-1.5 text-[0.92rem] font-medium text-base-content/60">指纹检测（dubias）</div>
+      <div class="rounded-xl border border-base-300 bg-base-200/50 p-4" id="fpArea">
+        <div class="flex flex-wrap items-center gap-3">
+          <button class="btn btn-sm" id="btnFp" type="button">🔬 检测背后模型</button>
+          <span class="hint" id="fpHint">向 ${esc(r.providerName)} · ${esc(r.model)} 发 3 条随机整数挑战，与 dubias 参考库比对排名</span>
+        </div>
+        <div class="mt-3" id="fpOut"></div>
+      </div>`:''}
+      <div class="mt-3.5 mb-1.5 text-[0.92rem] font-medium text-base-content/60">请求体</div>
+      <div class="pre">${esc(r.requestJSON||'')}</div>
+      <div class="modal-action"><button class="btn btn-ghost" onclick="closeModal()">关闭</button></div>`,true);
+    if(r.providerId&&r.model){const fb=$('#btnFp');if(fb)fb.onclick=()=>runFingerprint(r,fb)}
+  }catch(e){
+    openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">加载详情失败</h3><div class="pre text-error">${esc(e.message)}</div><div class="modal-action"><button class="btn btn-ghost" onclick="closeModal()">关闭</button></div>`);
+  }
+}
+
+/* ================= 指纹检测（dubias，NDJSON 实时过程） ================= */
+async function runFingerprint(run,btn){
+  const out=$('#fpOut'),hint=$('#fpHint');
+  btn.disabled=true;
+  hint.innerHTML=spinner+'检测中…';
+  const st={samples:[],challenges:[],analysis:null,error:null,done:false,total:0};
+  const renderLive=()=>renderFp(st,out);
+  renderLive();
+  const payload={providerId:run.providerId,model:run.model,protocol:run.protocol||'',agentPreset:run.agentPreset||'',count:3,timeoutSec:120};
+  if(store.online())payload.provider=providers.find(x=>x.id===run.providerId);
+  try{
+    const resp=await fetch('/api/fingerprint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(!resp.ok){
+      const t=await resp.text();
+      if(!st.samples.length)out.innerHTML=`<div class="pre text-error">${esc(t.trim()||('HTTP '+resp.status))}</div>`;
+      hint.textContent='检测失败';return;
+    }
+    const reader=resp.body.getReader(),dec=new TextDecoder();let buf='';
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;
+      while((i=buf.indexOf('\n'))>=0){
+        const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+        if(!line)continue;
+        let ev;try{ev=JSON.parse(line)}catch(_){continue}
+        if(ev.type==='start'){
+          st.total=ev.total||0;st.challenges=ev.challenges||[];
+          hint.textContent=`检测中 · ${ev.model||''} · ${ev.agentPreset||'none'} · ${PROTO_LABEL[ev.protocol]||ev.protocol||''}`;
+          renderLive();
+        }else if(ev.type==='sample'){
+          st.samples[ev.index]=ev.sample||{};
+          renderLive();
+        }else if(ev.type==='done'){
+          st.samples=ev.samples||st.samples;
+          st.challenges=ev.challenges||st.challenges;
+          st.analysis=ev.analysis;st.error=ev.error;st.done=true;
+          hint.textContent=`参考库 ${ev.builtAt||''} · 检测完成`;
+          renderLive();
+        }
+      }
+    }
+  }catch(e){
+    if(e.name!=='AbortError'){
+      hint.textContent='检测失败';
+      out.innerHTML=`<div class="pre text-error">${esc(e.message)}</div>`;
+    }
+  }
+  btn.disabled=false;
+}
+function fpStatePill(s){
+  switch(s.state){
+    case 'complete':return badge('success','✓ 完成');
+    case 'truncated':return badge('ghost','截断');
+    case 'streaming':return `<span class="badge badge-sm badge-primary">${spinner}接收中</span>`;
+    case 'waiting':return `<span class="badge badge-sm badge-primary">${spinner}等回包</span>`;
+    case 'failed':return badge('error','✗ 失败');
+    default:return badge('ghost','排队');
+  }
+}
+function fpSampleRow(s,i){
+  const fb=s.first_byte_ms!=null?` · 首字节 ${s.first_byte_ms}ms`:'';
+  const rm=s.response_model?` · 回包 model: <span class="mono">${esc(s.response_model)}</span>`:'';
+  const cnt=s.expected_count?` ${s.count||0}/${s.expected_count} 个数字`:'';
+  const err=s.error?`<div class="mono mt-1 text-error whitespace-pre-wrap">${esc(s.error)}</div>`:'';
+  const txt=s.text&&s.state==='complete'?`<details class="mt-1.5"><summary class="hint cursor-pointer">回复原文（解析出 ${s.count} 个数字，点击展开）</summary><div class="pre mt-1.5">${esc(s.text)}</div></details>`:'';
+  const live=s.state==='streaming'?`<div class="mono mt-1 text-base-content/60">SSE 增量接收中，已解析 ${s.count||0} 个数字…</div>`:'';
+  return `<div class="fp-row">${fpStatePill(s)} <span class="mono">#${i+1}${cnt}${fb}${rm}</span>${live}${err}${txt}</div>`;
+}
+function renderFp(st,out){
+  if(!out)return;
+  let html='';
+  const settled=st.samples.filter(s=>s.state==='complete'||s.state==='failed'||s.state==='truncated').length;
+  const streaming=st.samples.some(s=>s.state==='streaming'||s.state==='waiting');
+  const step1=st.challenges.length>0,step2=settled>0||streaming,step3=st.done;
+  html+=`<div class="fp-proc">
+    <span class="fp-proc-step ${step1?'done':streaming?'on':''}">${step1?'✓':'1.'} 生成挑战题</span>
+    <span class="fp-proc-step ${step3?'done':step2?(settled?'done':'on'):(streaming?'on':'')}">2. 并行采样 ${settled}/${st.total||3}</span>
+    <span class="fp-proc-step ${step3?'done':st.done?'on':''}">${step3?'✓':'3.'} 参考库打分</span>
+  </div>`;
+  const chs=st.challenges||[];
+  if(chs.length){
+    html+=`<details class="mb-3"><summary class="hint cursor-pointer">挑战题 × ${chs.length}（展开看原文）</summary>
+      ${chs.map((c,i)=>`<div class="pre mt-2 max-h-40">#${i+1} · 期望 ${c.expected_count} 个数字<br>${esc(c.prompt)}</div>`).join('')}</details>`;
+  }
+  html+=`<div class="mb-4">${(st.samples||[]).map((s,i)=>fpSampleRow(s,i)).join('')}</div>`;
+  if(st.done){
+    const a=st.analysis||{};
+    if(st.error){
+      html+=`<div class="pre text-error">${esc(st.error)}</div>`;
+    }else if(a.decision){
+      const prob=a.probability!=null?(a.probability*100).toFixed(1)+'%':'—';
+      const probNote=a.probability_status&&a.probability_status!=='ok'?`<span class="hint">（${esc(a.probability_status)}）</span>`:'';
+      html+=`<div class="fp-verdict">
+        <div class="flex flex-wrap items-center gap-3">
+          ${badge('ghost',a.decision)}
+          <span class="fp-title">判定：${esc(a.prediction_name||a.prediction||'—')}</span>
+          ${a.family_prediction_name?badge('primary',a.family_prediction_name):''}
+          <span class="text-[1.05rem] font-semibold">概率 ${prob}</span>${probNote}
+          ${a.ranking_score!=null?`<span class="hint">ranking score ${a.ranking_score.toFixed(3)}</span>`:''}
+        </div>
+        <div class="hint mt-2">
+          有效样本 ${a.used_outputs||0} 条${a.method?' · 方法 '+esc(a.method):''}${a.calibration?' · 校准 '+esc(a.calibration.method||''):''}${a.sequence?' · 序列 '+(a.sequence.model_like?'像模型':'不像模型')+`（自相关 ${(a.sequence.autocorrelation||0).toFixed(2)}）`:''}
+        </div>
+        ${a.evidence&&a.evidence.reason?`<div class="hint mt-1.5">${a.evidence.insufficient?'⚠ ':''}<b>${esc(a.evidence.label||a.evidence.method||'证据')}</b>：${esc(a.evidence.reason)}</div>`:''}
+      </div>`;
+      const rows=(a.results||[]).map((x,i)=>`<tr${i===0?' class="bg-primary/5"':''}>
+        <td class="mono text-base-content/45">${i+1}</td>
+        <td class="mono">${esc(x.model)}</td>
+        <td>${esc(x.display_name||'')}</td>
+        <td>${esc(x.family_name||x.family||'')}</td>
+        <td class="mono">${x.score!=null?x.score.toFixed(4):'—'}</td>
+        <td class="mono">${x.probability!=null?(x.probability*100).toFixed(1)+'%':'—'}</td>
+      </tr>`).join('');
+      if(rows)html+=`<div class="max-h-96 overflow-auto"><table class="table table-sm table-pin-rows"><thead class="text-[0.86rem] font-semibold text-base-content/60"><tr><th>#</th><th>模型</th><th>名称</th><th>家族</th><th>score</th><th>概率</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+  }
+  out.innerHTML=html;
+}
+
+/* ================= 历史 / 统计 ================= */
+const MODE_LABEL={chat:'对话',chat_stream:'流式',vision:'视觉',tool:'工具',tool_stream:'工具流',probe:'连通',probe_stream:'连通流'};
+const REASON_LABEL={'':'—',low:'低',medium:'中',high:'高'};
+async function loadHistory(){
+  const runs=await store.history();
+  const tb=$('#tblHistory tbody');tb.innerHTML='';
+  if(!runs.length){tb.innerHTML=`<tr><td colspan="13" class="empty">${store.online()?'临时会话：本标签页还没有记录':'暂无记录，去测试页跑一轮'}</td></tr>`;return}
+  runs.forEach(r=>{
+    const tr=document.createElement('tr');
+    const t=new Date(r.createdAt).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const fb=r.firstByteMs;
+    tr.innerHTML=`<td class="mono text-base-content/60">${t}</td>
+      <td class="font-semibold">${esc(r.providerName)}</td>
+      <td class="mono">${esc(r.model)}</td>
+      <td>${badge('ghost',(MODE_LABEL[r.mode]||r.mode)+(r.stream?' ·SSE':''))}</td>
+      <td>${r.agentPreset&&r.agentPreset!=='none'?badge('primary',r.agentPreset):'—'}</td>
+      <td>${REASON_LABEL[r.reasoning]||'—'}</td>
+      <td>${badge(r.ok?'success':'error',r.ok?'成功':'失败')}</td>
+      <td class="mono">${r.connectMs>=0?Math.round(r.connectMs)+'ms':'—'}</td>
+      <td class="mono ${fb<800?'text-success':fb<2500?'text-warning':'text-error'}">${Math.round(fb)}ms</td>
+      <td class="mono">${Math.round(r.totalMs)}ms</td>
+      <td class="mono">${r.tps?r.tps.toFixed(1):'—'}</td>
+      <td class="mono">${r.totalTokens||'—'}</td>
+      <td><button class="btn btn-ghost btn-sm" data-detail="${r.id}">详情</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.onclick=e=>{
+    const id=e.target.dataset?.detail;if(!id)return;
+    showRunDetail(id);
+  };
+}
+$('#btnRefreshHistory').onclick=loadHistory;
+
+async function loadStats(){
+  const rows=await store.stats();
+  const tb=$('#tblStats tbody');tb.innerHTML='';
+  if(!rows.length){tb.innerHTML='<tr><td colspan="7" class="empty">暂无数据</td></tr>';return}
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="font-semibold">${esc(r.key)}</td>
+      <td>${r.count}</td><td>${r.okCount}</td>
+      <td class="mono">${Math.round(r.avgFirst)}ms</td>
+      <td class="mono"><span class="text-success">${Math.round(r.minFirst)}</span> / <span class="text-error">${Math.round(r.maxFirst)}</span> ms</td>
+      <td class="mono">${Math.round(r.avgTotal)}ms</td>
+      <td class="mono">${r.avgTps?r.avgTps.toFixed(1):'—'}</td>`;
+    tb.appendChild(tr);
+  });
+}
+$('#btnRefreshStats').onclick=loadStats;
+
+/* ================= 请求测试 ================= */
+let rmStreamVal=1,rmParallel=false,rmRunning=false,rmAbort=null,rmCombos=[],rmProvSig='';
+
+function rmOnShow(){
+  if(!$('#page-requestmode'))return;
+  const sig=providers.map(p=>[p.id,p.name,p.protocol,p.baseURL].join('\u0001')).join('\u0002');
+  if(sig!==rmProvSig)renderRmProviders();
+  rmUpdateCount();
+}
+function renderRmProviders(){
+  const box=$('#rmProviders');if(!box)return;
+  rmProvSig=providers.map(p=>[p.id,p.name,p.protocol,p.baseURL].join('\u0001')).join('\u0002');
+  box.innerHTML='';
+  const setAllProv=on=>{
+    box.querySelectorAll('.rm-prov-check').forEach(i=>{
+      i.checked=on;
+      i.closest('.prov').classList.toggle('on',on);
+    });
+    rmUpdateCount();
+  };
+  $('#rmProvAll').onclick=()=>setAllProv(true);
+  $('#rmProvNone').onclick=()=>setAllProv(false);
+  if(!providers.length){box.innerHTML=`<div class="empty">${store.online()?'临时会话：还没有接入点，先去「接入点」页添加（不保存）':'还没有接入点，先去「接入点」页添加'}</div>`;return}
+  providers.forEach(p=>{
+    const d=document.createElement('div');d.className='prov';d.dataset.pid=p.id;
+    d.innerHTML=`<input type="checkbox" class="checkbox rm-prov-check mt-1 shrink-0">
+      <div class="meta">
+        <div class="pname">${esc(p.name)} ${badge('ghost',PROTO_LABEL[p.protocol]||p.protocol)}</div>
+        <div class="purl">${esc(p.baseURL)}</div>
+        <div class="models">
+          <input class="input input-sm rm-models-input min-w-0 flex-1" placeholder="模型名，逗号/换行分隔，如 gpt-4o-mini, gpt-4o">
+          <button class="btn btn-ghost btn-sm rm-fetch" type="button">⟳ 拉取</button>
+        </div>
+      </div>`;
+    box.appendChild(d);
+  });
+  box.onchange=e=>{
+    if(e.target.classList.contains('rm-prov-check')){
+      e.target.closest('.prov').classList.toggle('on',e.target.checked);
+      rmUpdateCount();
+    }
+  };
+  box.oninput=e=>{if(e.target.classList.contains('rm-models-input'))rmUpdateCount()};
+  box.onclick=e=>{
+    const b=e.target.closest('.rm-fetch');if(!b)return;
+    const provEl=b.closest('.prov');
+    rmFetchModels(provEl.dataset.pid,provEl.querySelector('.rm-models-input'));
+  };
+}
+async function rmFetchModels(pid,input){
+  const p=providers.find(x=>x.id===pid);
+  try{
+    const models=await store.models(p);
+    if(!models.length){
+      openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">远端未返回模型</h3><div class="pre">${esc(p?.name||'')}</div><div class="modal-action"><button class="btn btn-ghost" onclick="closeModal()">关闭</button></div>`);
+      return;
+    }
+    const selSet=new Set(input.value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean));
+    openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">选择模型 · ${esc(p?.name||'')}</h3>
+      <input class="input input-sm w-full" id="rmPickSearch" placeholder="搜索模型…">
+      <div class="pick-list" id="rmPickList"></div>
+      <div class="mt-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="hint" id="rmPickCount"></span>
+          <button class="btn btn-ghost btn-sm" id="rmPickAll" type="button">全选</button>
+          <button class="btn btn-ghost btn-sm" id="rmPickNone" type="button">清空</button>
+        </div>
+        <div class="flex gap-2"><button class="btn btn-ghost" onclick="closeModal()">取消</button><button class="btn btn-primary" id="rmPickOk">确定</button></div>
+      </div>`);
+    const list=$('#rmPickList');
+    const upd=()=>{$('#rmPickCount').textContent=`已选 ${selSet.size} / ${models.length}`};
+    let visible=[];
+    const render=kw=>{
+      kw=(kw||'').toLowerCase();
+      list.innerHTML='';visible=[];
+      models.filter(m=>!kw||m.toLowerCase().includes(kw)).forEach(m=>{
+        visible.push(m);
+        const l=document.createElement('label');
+        l.innerHTML=`<input type="checkbox" class="checkbox checkbox-sm" value="${esc(m)}" ${selSet.has(m)?'checked':''}><span class="mono">${esc(m)}</span>`;
+        l.querySelector('input').onchange=e=>{if(e.target.checked)selSet.add(m);else selSet.delete(m);upd()};
+        list.appendChild(l);
+      });
+      upd();
+    };
+    $('#rmPickSearch').oninput=e=>render(e.target.value);
+    render('');
+    $('#rmPickAll').onclick=()=>{visible.forEach(m=>selSet.add(m));render($('#rmPickSearch').value)};
+    $('#rmPickNone').onclick=()=>{visible.forEach(m=>selSet.delete(m));render($('#rmPickSearch').value)};
+    $('#rmPickOk').onclick=()=>{input.value=[...selSet].join(', ');closeModal();rmUpdateCount()};
+  }catch(e){
+    openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">拉取模型失败</h3><div class="pre text-error">${esc(e.message)}</div><div class="modal-action"><button class="btn btn-ghost" onclick="closeModal()">关闭</button></div>`);
+  }
+}
+
+/* 客户端预设 → 原生协议（与后端 agentPresets 保持一致） */
+const AGENT_PROTOCOLS={none:[],codex:['openai_responses'],claude_code:['anthropic'],dsh:['openai'],gemini_cli:['gemini'],cherry_studio:['openai'],cursor:['openai']};
+const AGENT_PROTO_LABEL={openai:'OpenAI',openai_responses:'Responses',anthropic:'Anthropic',gemini:'Gemini'};
+
+function renderRmAgents(){
+  const box=$('#rmAgents');if(!box)return;
+  box.innerHTML='';
+  agents.forEach(a=>{
+    const prs=AGENT_PROTOCOLS[a.name]||[];
+    const tag=prs.length?` · ${prs.map(x=>AGENT_PROTO_LABEL[x]).join('/')}`:' · 任意协议';
+    const l=document.createElement('label');l.className='chip';l.title=(a.description||'')+tag;
+    l.dataset.agent=a.name;
+    l.innerHTML=`<input type="checkbox" class="checkbox checkbox-sm" value="${esc(a.name)}" ${a.name==='none'?'checked':''}><span>${esc(a.name==='none'?'不伪装':a.name)} <em>${esc(tag)}</em></span>`;
+    box.appendChild(l);
+  });
+  box.onchange=rmUpdateCount;
+  $('#rmAgentAll').onclick=()=>{box.querySelectorAll('input').forEach(i=>i.checked=true);rmUpdateCount()};
+  $('#rmAgentNone').onclick=()=>{box.querySelectorAll('input').forEach(i=>i.checked=(i.value==='none'));rmUpdateCount()};
+}
+function rmProviderEls(){return [...document.querySelectorAll('#rmProviders .prov')]}
+function rmGetSelected(){
+  const items=[];
+  rmProviderEls().forEach(el=>{
+    if(!el.querySelector('.rm-prov-check').checked)return;
+    const models=[...new Set(el.querySelector('.rm-models-input').value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean))];
+    if(models.length){
+      const it={providerId:el.dataset.pid,models};
+      const p=providers.find(x=>x.id===el.dataset.pid);
+      if(store.online()&&p)it.provider=p;   // 临时会话：接入点内联给后端
+      items.push(it);
+    }
+  });
+  return items;
+}
+function rmGetAgents(){
+  const list=[...document.querySelectorAll('#rmAgents input:checked')].map(i=>i.value);
+  return list.length?list:['none'];
+}
+function rmGetNoneProtos(){
+  const list=[...document.querySelectorAll('#rmNoneProtos input:checked')].map(i=>i.value);
+  return list.length?list:['auto'];
+}
+function rmPreviewCombos(){
+  const ags=rmGetAgents(),noneProtos=rmGetNoneProtos(),out=[];
+  const noneSel=ags.includes('none');
+  rmGetSelected().forEach(it=>{
+    const p=providers.find(x=>x.id===it.providerId);if(!p)return;
+    it.models.forEach(m=>{
+      if(noneSel)noneProtos.forEach(pr=>out.push({providerId:p.id,providerName:p.name,model:m,protocol:pr==='auto'?p.protocol:pr,agentPreset:'none'}));
+      ags.forEach(ag=>{
+        if(ag==='none')return;
+        out.push({providerId:p.id,providerName:p.name,model:m,protocol:(AGENT_PROTOCOLS[ag]||[])[0]||p.protocol,agentPreset:ag});
+      });
+    });
+  });
+  return out;
+}
+function rmUpdateCount(){
+  if(rmRunning)return;
+  const n=rmPreviewCombos().length;
+  const btn=$('#rmRun');if(!btn)return;
+  btn.textContent=n?`开始测试（${n} 个组合）`:'开始测试';
+  btn.disabled=!n;
+}
+bindSeg('#rmStream',v=>rmStreamVal=+v);
+bindSeg('#rmMode',v=>{rmParallel=(v==='par');$('#rmConc').disabled=!rmParallel});
+$('#rmNoneProtos').addEventListener('change',rmUpdateCount);
+$('#rmPromptSel').addEventListener('change',e=>{
+  const p=prompts.find(x=>x.id===e.target.value);
+  if(p){$('#rmPrompt').value=p.content;e.target.value=''}
+});
+
+/* 随机提问：默认开，每条请求从提示词库随机取一条 */
+let rmRandPrompts=true;
+function rmPromptPool(){
+  return [...new Set(prompts.map(p=>(p.content||'').trim()).filter(Boolean))];
+}
+function rmRandRefresh(){
+  const btn=$('#rmRandToggle');if(!btn)return;
+  btn.classList.toggle('btn-primary',rmRandPrompts);
+  btn.classList.toggle('btn-ghost',!rmRandPrompts);
+  const pool=rmPromptPool();
+  const hint=$('#rmRandHint');
+  if(rmRandPrompts){
+    hint.textContent=pool.length?`随机模式：${pool.length} 条题库随机出题，下面的框只在题库为空时兜底`:'随机模式：提示词库为空，将用下面的框';
+    $('#rmPrompt').classList.toggle('opacity-45',pool.length>0);
+  }else{
+    hint.textContent='固定模式：所有请求用下面的框';
+    $('#rmPrompt').classList.remove('opacity-45');
+  }
+}
+$('#rmRandToggle').onclick=()=>{rmRandPrompts=!rmRandPrompts;rmRandRefresh()};
+
+$('#rmRun').onclick=async()=>{
+  if(rmRunning)return;
+  const items=rmGetSelected();
+  if(!items.length)return;
+  const prompt=$('#rmPrompt').value.trim();
+  const pool=rmRandPrompts?rmPromptPool():[];
+  if(!prompt&&!pool.length){$('#rmPrompt').focus();return}
+  const tempV=$('#rmTemp').value;
+  const payload={
+    items,agents:rmGetAgents(),noneProtocols:rmGetNoneProtos(),
+    prompt,prompts:pool.length?pool:undefined,
+    stream:!!rmStreamVal,reasoning:$('#rmReason').value,
+    maxTokens:+$('#rmMaxTok').value||512,
+    temperature:tempV===''?undefined:+tempV,
+    parallel:rmParallel,concurrency:+$('#rmConc').value||4,
+    timeoutSec:+$('#rmTimeout').value||60,
+    ephemeral:store.online()
+  };
+  rmRunning=true;rmAbort=new AbortController();rmCombos=[];
+  $('#rmRun').disabled=true;$('#rmStop').disabled=false;
+  $('#tblRm tbody').innerHTML='<tr><td colspan="13" class="empty">准备中…</td></tr>';
+  rmSetProgress(0,0,0,0);
+  try{
+    const resp=await fetch('/api/request-mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:rmAbort.signal});
+    if(!resp.ok)throw new Error((await resp.text()).trim());
+    const reader=resp.body.getReader(),dec=new TextDecoder();
+    let buf='';
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let i;
+      while((i=buf.indexOf('\n'))>=0){
+        const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+        if(!line)continue;
+        let ev;try{ev=JSON.parse(line)}catch(_){continue}
+        rmHandleEvent(ev);
+      }
+    }
+  }catch(err){
+    if(err.name==='AbortError'){
+      $('#rmProgressText').textContent='已停止';
+    }else{
+      if(!rmCombos.length)$('#tblRm tbody').innerHTML=`<tr><td colspan="13" class="empty text-error">${esc(err.message)}</td></tr>`;
+      $('#rmProgressText').textContent='请求失败: '+err.message;
+    }
+  }
+  rmRunning=false;rmAbort=null;
+  $('#rmStop').disabled=true;
+  rmUpdateCount();
+};
+$('#rmStop').onclick=()=>{if(rmAbort)rmAbort.abort()};
+
+function rmSetProgress(done,total,ok,fail){
+  $('#rmProgressBar').style.width=total?Math.round(done/total*100)+'%':'0%';
+  $('#rmProgressText').textContent=total?`${done} / ${total} · 成功 ${ok} · 失败 ${fail}`:'';
+}
+function rmHandleEvent(ev){
+  if(ev.type==='start'){
+    rmCombos=ev.combos||[];
+    rmRenderRows(rmCombos);
+    rmSetProgress(0,ev.total,0,0);
+  }else if(ev.type==='begin'){
+    const tr=document.getElementById('rmrow-'+ev.index);
+    if(tr)tr.querySelector('.c-status').innerHTML=`<span class="badge badge-sm badge-primary">${spinner}请求中</span>`;
+  }else if(ev.type==='result'){
+    if(ev.full)store.addRun(ev.full);   // 临时会话：完整记录留前端
+    rmSetRowResult(ev.index,ev.run);
+    rmSetProgress(ev.done,rmCombos.length,ev.ok,ev.fail);
+  }else if(ev.type==='done'){
+    rmSetProgress(ev.done,ev.total,ev.ok,ev.fail);
+  }
+}
+function rmRenderRows(combos){
+  const tb=$('#tblRm tbody');tb.innerHTML='';
+  combos.forEach(c=>{
+    const tr=document.createElement('tr');tr.id='rmrow-'+c.index;
+    tr.innerHTML=`<td class="mono text-base-content/45">${c.index+1}</td>
+      <td class="font-semibold">${esc(c.providerName)}</td>
+      <td class="mono">${esc(c.model)}</td>
+      <td>${badge('ghost',PROTO_LABEL[c.protocol]||c.protocol)}</td>
+      <td>${c.agentPreset&&c.agentPreset!=='none'?badge('primary',c.agentPreset):'—'}</td>
+      <td class="c-status"><span class="text-base-content/45">等待</span></td>
+      <td class="c-http">—</td><td class="c-fb">—</td><td class="c-total">—</td><td class="c-tps">—</td><td class="c-tok">—</td>
+      <td class="c-err"></td><td class="c-act"></td>`;
+    tb.appendChild(tr);
+  });
+}
+function rmSetRowResult(i,run){
+  const tr=document.getElementById('rmrow-'+i);if(!tr)return;
+  tr.querySelector('.c-status').innerHTML=badge(run.ok?'success':'error',run.ok?'成功':'失败');
+  tr.querySelector('.c-http').innerHTML=run.statusCode?`<span class="mono">${run.statusCode}</span>`:'—';
+  tr.querySelector('.c-fb').innerHTML=run.firstByteMs>0?`<span class="mono">${Math.round(run.firstByteMs)}ms</span>`:'—';
+  tr.querySelector('.c-total').innerHTML=`<span class="mono">${Math.round(run.totalMs||0)}ms</span>`;
+  tr.querySelector('.c-tps').innerHTML=run.tps?`<span class="mono">${run.tps.toFixed(1)}</span>`:'—';
+  tr.querySelector('.c-tok').innerHTML=`<span class="mono">${run.totalTokens||'—'}</span>`;
+  tr.querySelector('.c-err').innerHTML=run.errorText?`<div class="err-cell" title="${esc(run.errorText)}">${esc(run.errorText)}</div>`:'';
+  const act=tr.querySelector('.c-act');
+  act.innerHTML='<button class="btn btn-ghost btn-sm" type="button">详情</button>';
+  act.querySelector('button').onclick=()=>showRunDetail(run.id);
+}
+
+/* ================= 判断模型（LingDT-Decision） ================= */
+const DC_TYPES={choice:'choice 单选',noul:'noul 判断',score:'score 打分','multi-choice':'multi-choice 多选',extract:'extract 抽取'};
+let dcProviders=[],dcQuestions=[],dcJsonMode=false,dcLastPayload=null;
+
+function dcOnShow(){
+  dcLoadProviders();
+  if(!dcQuestions.length)dcLoadSample();
+}
+async function dcLoadProviders(){
+  dcProviders=await store.decisionProviders();
+  const box=$('#dcProviders');if(!box)return;
+  box.innerHTML='';
+  if(!dcProviders.length){
+    box.innerHTML=`<div class="empty">${store.online()?'临时会话：还没有供应商，点右上角添加（不会保存）':'还没有供应商，点右上角「＋ 添加供应商」'}</div>`;
+  }else{
+    dcProviders.forEach(p=>{
+      const d=document.createElement('div');d.className='prov';
+      d.innerHTML=`<div class="meta">
+          <div class="pname">${esc(p.name)} <span class="badge badge-sm badge-ghost mono">${esc(p.baseURL)}</span></div>
+          <div class="purl">Key：${p.apiKey?esc(p.apiKey.slice(0,8))+'…':'—'}${p.note?' · '+esc(p.note):''}</div>
+        </div>
+        <div class="flex shrink-0 gap-1.5">
+          <button class="btn btn-ghost btn-sm" data-dc-edit="${p.id}" type="button">编辑</button>
+          <button class="btn btn-error btn-outline btn-sm" data-dc-del="${p.id}" type="button">删</button>
+        </div>`;
+      box.appendChild(d);
+    });
+    box.onclick=async e=>{
+      const ed=e.target.dataset.dcEdit,dl=e.target.dataset.dcDel;
+      if(ed)dcEditProvider(dcProviders.find(x=>x.id===ed));
+      if(dl){await store.deleteDecisionProvider(dl);dcLoadProviders()}
+    };
+  }
+  const s=$('#dcProvider');const cur=s.value;
+  s.innerHTML='<option value="">— 选择供应商 —</option>';
+  dcProviders.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=`${p.name} · ${p.baseURL}`;s.appendChild(o)});
+  if(cur&&dcProviders.some(p=>p.id===cur))s.value=cur;
+  else if(dcProviders.length)s.value=dcProviders[0].id;
+}
+function dcEditProvider(p){
+  openModal(`<h3 class="mb-4 text-[1.15rem] font-bold">${p?'编辑判断模型供应商':'添加判断模型供应商'}</h3>
+    <div class="space-y-3.5">
+      <div><label class="mb-1.5 block text-[0.9rem] text-base-content/60">名称</label><input class="input input-sm w-full" id="df-name" value="${esc(p?.name||'')}" placeholder="例如 蚂蚁灵丹"></div>
+      <div><label class="mb-1.5 block text-[0.9rem] text-base-content/60">Base URL</label><input class="input input-sm mono w-full" id="df-url" value="${esc(p?.baseURL||'')}" placeholder="https://maas-api.antdigital.com/v1"></div>
+      <div><label class="mb-1.5 block text-[0.9rem] text-base-content/60">API Key ${p?'（留空保持不变）':''}</label><input class="input input-sm w-full" id="df-key" type="password" placeholder="sk-…"></div>
+      <div><label class="mb-1.5 block text-[0.9rem] text-base-content/60">备注</label><input class="input input-sm w-full" id="df-note" value="${esc(p?.note||'')}"></div>
+      <div class="hint">判断请求会发到 <span class="mono">{BaseURL}/systemone</span>，model 字段必须放在请求体里。</div>
+    </div>
+    <div class="modal-action"><button class="btn btn-ghost btn-sm" onclick="closeModal()">取消</button><button class="btn btn-primary btn-sm" id="df-save">保存</button></div>`);
+  $('#df-save').onclick=async()=>{
+    const body={name:$('#df-name').value,baseURL:$('#df-url').value,apiKey:$('#df-key').value,note:$('#df-note').value};
+    if(p)body.id=p.id;
+    if(store.online()&&p&&!body.apiKey)delete body.apiKey;
+    await store.saveDecisionProvider(body);
+    closeModal();dcLoadProviders();
+  };
+}
+$('#btnAddDecisionProvider').onclick=()=>dcEditProvider(null);
+
+/* ---------- 问题构建器 ---------- */
+function dcNewQuestion(type){
+  return {qid:'',type:type||'choice',instructions:'',rows:[{key:'',desc:''}],context:'',depends:''};
+}
+function dcLoadSample(){
+  dcQuestions=[
+    {qid:'department',type:'choice',instructions:'该工单应由哪个部门处理？',
+     rows:[{key:'billing',desc:'账单、扣款、退款问题'},{key:'shipping',desc:'物流与配送问题'},{key:'account',desc:'账号与登录问题'},{key:'other',desc:'以上均不匹配或信息不足'}],context:'',depends:''},
+    {qid:'need_refund',type:'noul',instructions:'根据工单描述，是否存在应退未退的款项？',
+     rows:[{key:'false',desc:'款项已退或无需退款'},{key:'true',desc:'存在应退未退的款项'}],context:'',depends:''},
+    {qid:'severity',type:'score',instructions:'该客诉的严重程度属于哪一档？',
+     rows:[{desc:'一般：咨询问题，未造成实际资金损失'},{desc:'较严重：款项异常，仍在承诺处理时限内'},{desc:'严重：资金被占用，且已超过承诺处理时限'},{desc:'非常严重：大范围资金异常或造成业务中断'}],context:'',depends:''},
+    {qid:'tags',type:'multi-choice',instructions:'选择工单描述中有明确证据支持的所有标签。',
+     rows:[{key:'overcharge',desc:'重复扣款或多收款'},{key:'refund_delay',desc:'超过承诺的退款时限仍未到账'},{key:'vip',desc:'明确提及重要或高级客户身份'}],context:'',depends:''}
+  ];
+  $('#dcState').value='同一笔订单被扣款两次，客服承诺 3 个工作日内退款，一周过去仍未到账。';
+  dcRenderQuestions();
+}
+function dcRenderQuestions(){
+  const box=$('#dcQuestions');if(!box)return;
+  box.innerHTML='';
+  dcQuestions.forEach((q,i)=>{
+    const d=document.createElement('div');d.className='dc-q';
+    const rowsLabel=q.type==='score'?'评分等级（从低到高）':q.type==='noul'?'false / true 含义（都可留空）':q.type==='extract'?'槽位定义':'选项（名称 → 描述）';
+    const rowsHtml=q.rows.map((r,ri)=>`
+      <div class="flex gap-2">
+        ${q.type==='score'?'':`<input class="input input-sm mono w-40" data-dc-row-key="${i}:${ri}" value="${esc(r.key||'')}" placeholder="${q.type==='noul'?'false / true':'选项名'}">`}
+        <input class="input input-sm min-w-0 flex-1" data-dc-row-desc="${i}:${ri}" value="${esc(r.desc||'')}" placeholder="${q.type==='score'?'等级描述':q.type==='noul'?'含义说明':'选项描述'}">
+        <button class="btn btn-ghost btn-sm btn-square" data-dc-row-del="${i}:${ri}" type="button">✕</button>
+      </div>`).join('');
+    d.innerHTML=`
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge badge-sm badge-ghost mono">#${i+1}</span>
+        <input class="input input-sm mono w-44" data-dc-qid="${i}" value="${esc(q.qid)}" placeholder="问题 ID">
+        <select class="select select-sm w-44" data-dc-type="${i}">${Object.entries(DC_TYPES).map(([k,v])=>`<option value="${k}" ${q.type===k?'selected':''}>${v}</option>`).join('')}</select>
+        <div class="flex-1"></div>
+        <button class="btn btn-ghost btn-sm" data-dc-del="${i}" type="button">删除</button>
+      </div>
+      <textarea class="textarea textarea-sm w-full" data-dc-instr="${i}" rows="2" placeholder="instructions：要判断什么（一句话讲清）">${esc(q.instructions)}</textarea>
+      <div class="space-y-1.5">
+        <div class="hint">${rowsLabel}</div>
+        ${rowsHtml}
+        <button class="btn btn-ghost btn-sm" data-dc-row-add="${i}" type="button">＋ 加一行</button>
+      </div>
+      ${q.type==='extract'?`<textarea class="textarea textarea-sm w-full font-mono" data-dc-ctx="${i}" rows="2" placeholder="context：待抽取的原文">${esc(q.context||'')}</textarea>`:''}
+      <input class="input input-sm mono w-full" data-dc-dep="${i}" value="${esc(q.depends||'')}" placeholder="按序决策：依赖的上游问题 ID，逗号分隔（留空=无依赖）">`;
+    box.appendChild(d);
+  });
+  box.oninput=e=>{
+    const t=e.target;
+    if(t.dataset.dcQid!=null){dcQuestions[+t.dataset.dcQid].qid=t.value.trim()}
+    else if(t.dataset.dcInstr!=null){dcQuestions[+t.dataset.dcInstr].instructions=t.value}
+    else if(t.dataset.dcCtx!=null){dcQuestions[+t.dataset.dcCtx].context=t.value}
+    else if(t.dataset.dcDep!=null){dcQuestions[+t.dataset.dcDep].depends=t.value}
+    else if(t.dataset.dcRowKey!=null){const [a,b]=t.dataset.dcRowKey.split(':').map(Number);dcQuestions[a].rows[b].key=t.value.trim()}
+    else if(t.dataset.dcRowDesc!=null){const [a,b]=t.dataset.dcRowDesc.split(':').map(Number);dcQuestions[a].rows[b].desc=t.value}
+  };
+  box.onchange=e=>{
+    const t=e.target;
+    if(t.dataset.dcType!=null){
+      const i=+t.dataset.dcType,q=dcQuestions[i];q.type=t.value;
+      if(q.type==='score')q.rows=q.rows.map(r=>({key:'',desc:r.desc||''}));
+      else if(q.type==='noul')q.rows=[{key:'false',desc:''},{key:'true',desc:''}];
+      else if(!q.rows.length||!q.rows.some(r=>r.key))q.rows=[{key:'',desc:''}];
+      dcRenderQuestions();
+    }
+  };
+  box.onclick=e=>{
+    const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.dcDel!=null){dcQuestions.splice(+t.dataset.dcDel,1);dcRenderQuestions()}
+    else if(t.dataset.dcRowAdd!=null){const q=dcQuestions[+t.dataset.dcRowAdd];q.rows.push(q.type==='score'?{key:'',desc:''}:{key:'',desc:''});dcRenderQuestions()}
+    else if(t.dataset.dcRowDel!=null){const [a,b]=t.dataset.dcRowDel.split(':').map(Number);dcQuestions[a].rows.splice(b,1);dcRenderQuestions()}
+  };
+}
+$('#dcAddQuestion').onclick=()=>{dcQuestions.push(dcNewQuestion());dcRenderQuestions()};
+$('#dcLoadSample').onclick=()=>{dcLoadSample();if(dcJsonMode)$('#dcJson').value=JSON.stringify(dcBuildPayload(),null,2)};
+$('#dcJsonToggle').onclick=()=>{
+  if(!dcJsonMode){
+    $('#dcJson').value=JSON.stringify(dcBuildPayload(),null,2);
+    dcJsonMode=true;
+  }else{
+    try{
+      const p=JSON.parse($('#dcJson').value);
+      dcHydrate(p);dcJsonMode=false;
+    }catch(e){$('#dcHint').textContent='JSON 解析失败：'+e.message;return}
+  }
+  $('#dcBuilder').classList.toggle('hidden',dcJsonMode);
+  $('#dcJsonWrap').classList.toggle('hidden',!dcJsonMode);
+  $('#dcJsonToggle').textContent=dcJsonMode?'表单模式':'JSON 模式';
+};
+function dcBuildPayload(){
+  const stateRaw=$('#dcState').value.trim();
+  let state=stateRaw;
+  if(stateRaw.startsWith('{')||stateRaw.startsWith('[')){try{state=JSON.parse(stateRaw)}catch(_){}}
+  const questions={},edges={};
+  dcQuestions.forEach(q=>{
+    if(!q.qid)return;
+    const item={type:q.type,instructions:q.instructions};
+    if(q.type==='choice'||q.type==='multi-choice'||q.type==='extract'){
+      const c={};q.rows.forEach(r=>{if(r.key)c[r.key]=r.desc||''});
+      if(Object.keys(c).length)item.criteria=c;
+    }else if(q.type==='score'){
+      const arr=q.rows.map(r=>r.desc).filter(Boolean);
+      if(arr.length)item.criteria=arr;
+    }else if(q.type==='noul'){
+      const c={};q.rows.forEach(r=>{if(r.key&&r.desc)c[r.key]=r.desc});
+      if(c.false&&c.true)item.criteria=c;
+    }
+    if(q.type==='extract'&&q.context)item.context=q.context;
+    questions[q.qid]=item;
+    const deps=(q.depends||'').split(/[,，\s]+/).map(s=>s.trim()).filter(Boolean);
+    if(deps.length)edges[q.qid]={depends:deps};
+  });
+  const payload={state,questions};
+  if(Object.keys(edges).length)payload.options={dag:{edges}};
+  return payload;
+}
+function dcHydrate(p){
+  dcQuestions=Object.entries(p.questions||{}).map(([qid,item])=>{
+    const type=item.type||'choice';
+    let rows=[];
+    if(type==='score')rows=(item.criteria||[]).map(d=>({key:'',desc:typeof d==='string'?d:JSON.stringify(d)}));
+    else if(item.criteria&&typeof item.criteria==='object')rows=Object.entries(item.criteria).map(([k,v])=>({key:k,desc:typeof v==='string'?v:JSON.stringify(v)}));
+    if(!rows.length)rows=type==='noul'?[{key:'false',desc:''},{key:'true',desc:''}]:[{key:'',desc:''}];
+    const dep=p.options?.dag?.edges?.[qid]?.depends;
+    return {qid,type,instructions:item.instructions||'',rows,context:item.context||'',depends:(dep||[]).join(',')};
+  });
+  if(p.state!==undefined)$('#dcState').value=typeof p.state==='string'?p.state:JSON.stringify(p.state,null,2);
+  dcRenderQuestions();
+}
+
+/* ---------- 运行与结果 ---------- */
+$('#dcFetchModels').onclick=async()=>{
+  const p=dcProviders.find(x=>x.id===$('#dcProvider').value);
+  if(!p)return $('#dcHint').textContent='请先选择供应商';
+  $('#dcFetchModels').disabled=true;
+  try{
+    const models=await store.decisionModels(p);
+    const dl=$('#dcModelList');dl.innerHTML='';
+    models.forEach(m=>{const o=document.createElement('option');o.value=m;dl.appendChild(o)});
+    const dec=models.filter(m=>/decision/i.test(m));
+    if(dec.length&&!$('#dcModel').value)$('#dcModel').value=dec[0];
+    $('#dcHint').textContent=`拉到 ${models.length} 个模型，其中判断模型 ${dec.length} 个：${dec.join('、')||'无'}`;
+  }catch(e){$('#dcHint').textContent='拉取失败：'+e.message}
+  $('#dcFetchModels').disabled=false;
+};
+$('#dcRun').onclick=async()=>{
+  const p=dcProviders.find(x=>x.id===$('#dcProvider').value);
+  if(!p)return $('#dcHint').textContent='请先选择供应商';
+  const model=$('#dcModel').value.trim();
+  if(!model)return $('#dcHint').textContent='请填写模型路由（如 lingdt-decision-1.1-4b）';
+  let payload;
+  if(dcJsonMode){
+    try{payload=JSON.parse($('#dcJson').value)}catch(e){return $('#dcHint').textContent='JSON 解析失败：'+e.message}
+  }else{
+    payload=dcBuildPayload();
+    if(!Object.keys(payload.questions||{}).length)return $('#dcHint').textContent='至少要有一个问题（问题 ID 不能为空）';
+  }
+  dcLastPayload=payload;
+  const btn=$('#dcRun');btn.disabled=true;
+  $('#dcResult').innerHTML='<div class="empty">判断中…</div>';
+  $('#dcResultMeta').textContent='';
+  try{
+    const body={model,state:payload.state,questions:payload.questions};
+    if(payload.options)body.options=payload.options;
+    if(store.online())body.provider=p;else body.providerId=p.id;
+    const resp=await fetch('/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await resp.json();
+    btn.disabled=false;
+    dcRenderResult(data,model);
+  }catch(e){
+    btn.disabled=false;
+    $('#dcResult').innerHTML=`<div class="pre text-error">${esc(e.message)}</div>`;
+  }
+};
+function dcProbBars(probs){
+  if(!probs||typeof probs!=='object')return '';
+  const rows=Object.entries(probs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+    const p=Math.max(0,Math.min(1,Number(v)||0));
+    return `<div class="dc-prob"><span class="mono w-36 truncate" title="${esc(k)}">${esc(k)}</span>
+      <div class="dc-bar"><div class="dc-fill" style="width:${(p*100).toFixed(1)}%"></div></div>
+      <span class="mono w-16 text-right">${(p*100).toFixed(2)}%</span></div>`;
+  }).join('');
+  return `<div class="mt-2 space-y-1">${rows}</div>`;
+}
+function dcAnswerCard(qid,a){
+  const type=a.type||'';
+  let head='';
+  if(type==='choice')head=`<div class="dc-headline">${esc(a.choice??'—')}</div>`;
+  else if(type==='noul')head=`<div class="dc-headline">是 ${(Number(a.noul||0)*100).toFixed(2)}%</div>`;
+  else if(type==='score')head=`<div class="dc-headline">${esc(a.score??'—')}</div>`;
+  else if(type==='multi-choice')head=`<div class="dc-headline">${(a.choices||[]).map(c=>`<span class="badge badge-sm badge-primary">${esc(c)}</span>`).join(' ')||'—'}</div>`;
+  else if(type==='extract')head=`<div class="dc-headline">${(a.spans||[]).length} 个片段</div>`;
+  const conf=a.confidence!=null?`<span class="hint">confidence ${(Number(a.confidence)*100).toFixed(2)}%</span>`:'';
+  let extra='';
+  if(type==='score'&&a.legend)extra+=`<div class="mt-2 space-y-0.5">${Object.entries(a.legend).map(([k,v])=>`<div class="text-[0.85rem]"><span class="mono text-base-content/50">${esc(k)}</span> ${esc(v)}</div>`).join('')}</div>`;
+  if(type==='extract'){
+    extra+=`<div class="mt-2 space-y-1.5">${(a.spans||[]).map(s=>`<div class="rounded-md border border-base-300 bg-base-200 p-2">
+        <div class="flex flex-wrap items-center gap-2"><span class="badge badge-sm badge-ghost">${esc(s.type||'')}</span><span class="mono font-semibold">${esc(s.text||'')}</span>
+        <span class="hint">位置 ${s.start}–${s.end}</span>${s.confidence!=null?`<span class="hint">conf ${(Number(s.confidence)*100).toFixed(1)}%</span>`:''}</div>
+      </div>`).join('')||'<div class="hint">没有抽取到片段</div>'}</div>`;
+    extra+=`<div class="hint mt-1">model_span_count=${a.model_span_count??'—'} · truncated=${a.truncated??'—'}</div>`;
+  }
+  return `<div class="dc-ans">
+    <div class="flex flex-wrap items-center gap-2"><span class="font-bold">${esc(qid)}</span>${badge('ghost',type||'?')}${conf}</div>
+    ${head}${dcProbBars(a.probabilities)}${extra}
+  </div>`;
+}
+function dcRenderResult(data,model){
+  const box=$('#dcResult'),meta=$('#dcResultMeta');
+  if(!data||data.ok===false){
+    box.innerHTML=`<div class="pre text-error">${esc(data?.error||('HTTP '+data?.status))}${data?.raw?'\n'+esc(data.raw):''}</div>`;
+    meta.textContent='';return;
+  }
+  const r=data.result||{};
+  meta.textContent=`${r.model||model} · ${data.ms}ms · HTTP ${data.status}`;
+  let html='';
+  if(r.errorCode!==0&&r.errorCode!=null){
+    html+=`<div class="pre mb-3 text-error">errorCode=${r.errorCode}${r.errorDesc?'\n'+esc(r.errorDesc):''}</div>`;
+  }
+  if(r.warnings&&r.warnings.length){
+    html+=`<div class="mb-3 rounded-md border border-warning/40 bg-warning/5 p-2.5 text-[0.88rem] text-warning">warnings：${r.warnings.map(w=>esc(typeof w==='string'?w:JSON.stringify(w))).join('；')}</div>`;
+  }
+  const answers=r.answers||{};
+  const cards=Object.entries(answers).map(([qid,a])=>dcAnswerCard(qid,a)).join('');
+  html+=cards?`<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">${cards}</div>`:'<div class="empty">响应里没有 answers</div>';
+  if(r.layers&&r.layers.length){
+    html+=`<div class="mt-3 rounded-md border border-base-300 bg-base-200 p-3"><div class="mb-1 font-semibold">DAG 分层执行</div>
+      ${r.layers.map(l=>`<div class="text-[0.88rem]">第 ${l.index} 层：${(l.questions||[]).map(esc).join('、')}${l.new_state_keys&&l.new_state_keys.length?` <span class="hint">（注入 ${l.new_state_keys.map(esc).join('、')}）</span>`:''}</div>`).join('')}</div>`;
+  }
+  if(r.usage){
+    html+=`<div class="hint mt-3">usage：input_tokens=${r.usage.input_tokens??'—'} · output_tokens=${r.usage.output_tokens??'—'}</div>`;
+  }
+  html+=`<details class="mt-3"><summary class="hint cursor-pointer">请求体 / 原始响应</summary>
+    <div class="pre mt-2">${esc(JSON.stringify(dcLastPayload,null,2))}</div>
+    <div class="pre mt-2">${esc(JSON.stringify(r,null,2))}</div></details>`;
+  box.innerHTML=html;
+}
+
+/* ================= init ================= */
+async function reloadAll(){
+  await loadProviders();
+  await loadAgents();
+  await loadPrompts();
+  const active=$('.nav-item.active')?.dataset.page;
+  if(active==='history')loadHistory();
+  if(active==='stats')loadStats();
+  if(active==='decision')dcLoadProviders();
+}
+applyModeUI();
+loadProviders().then(loadAgents).then(loadPrompts).catch(console.error);
+</script>
+</body>
+</html>
