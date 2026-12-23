@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/cloud-home.png" alt="InterviewLab 云会议室大厅" width="100%" />
+<img src="docs/images/cloud-home.jpg" alt="InterviewLab 云会议室大厅" width="100%" />
 
 # InterviewLab
 
