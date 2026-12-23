@@ -6,8 +6,8 @@ import './simple-mode.css'
 
 const modes = [
   { id: 'full-sim', title: '全真模拟', tag: '完整流程', icon: Video, description: '从自我介绍到反问，走完七个环节，结束后查看报告。' },
-  { id: 'ai-sim', title: 'AI 定制模拟', tag: '智能出题', icon: Sparkles, description: '根据岗位和你的回答实时出题，顺着细节继续追问。' },
   { id: 'coach', title: '实时辅导', tag: '边答边改', icon: MessagesSquare, description: '每轮先看快评，再结合详细建议修改、重答。' },
+  { id: 'ai-sim', title: 'AI 定制模拟', tag: '智能出题', icon: Sparkles, description: '根据岗位和你的回答实时出题，顺着细节继续追问。' },
   { id: 'targeted', title: '专项突破', tag: '集中练习', icon: Target, description: '重练薄弱题，或单独练习项目介绍和指定问题。' },
 ] as const
 const topics = [['weak', '薄弱项重练'], ['random', '随机刷题'], ['project', '项目深挖'], ['free', '自由出题']] as const
