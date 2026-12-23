@@ -555,6 +555,8 @@ function MeetingRoom(props: ThemeLiveProps) {
   const { cameraOn, cameraError, setCameraError, videoRef, toggleCamera, stopCamera } = useLocalCamera()
   const [viewMode, setViewMode] = useState<'grid' | 'speaker'>('grid')
   const [sidebarOpen, setSidebarOpen] = useState(() => coach && !document.body.classList.contains('mobile-preview-host') && window.innerWidth > 840)
+  const [bottomChatOpen, setBottomChatOpen] = useState(false)
+  const [bottomHistoryOpen, setBottomHistoryOpen] = useState(false)
   const prevPending = useRef(false)
   useEffect(() => {
     if (coach && pending && !prevPending.current) {
@@ -565,11 +567,14 @@ function MeetingRoom(props: ThemeLiveProps) {
   }, [coach, pending, setPane])
   const [captionsOn, setCaptionsOn] = useState<boolean>(true)
   useEffect(() => {
-    if (recording && !immersive) {
+    if (!recording || immersive) return
+    if (coach) {
       setPane('chat')
       setSidebarOpen(true)
+    } else {
+      setBottomChatOpen(true)
     }
-  }, [recording, immersive, setPane])
+  }, [recording, immersive, coach, setPane])
   const [activePopover, setActivePopover] = useState<'info' | 'members' | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const roomRef = useRef<HTMLElement>(null)
@@ -606,10 +611,13 @@ function MeetingRoom(props: ThemeLiveProps) {
   if (!current || session.status !== 'in_progress') return null
 
   const interviewerActive = audio.speaking || Boolean(busy) || generating
-  const quickSend = !immersive && !sidebarOpen && dirty && !closing
+  const showSidePanel = coach && sidebarOpen
+  const chatOpen = coach ? sidebarOpen && pane === 'chat' : bottomChatOpen
+  const composerVisible = !closing && !immersive && chatOpen
+  const quickSend = !immersive && !composerVisible && dirty && !closing
   const randomNext = isRandom && <button type="button" className="btn btn-primary" disabled={locked || Boolean(pending && dirty)}
     onClick={() => void submit('next-random')}>随机下一道</button>
-  const stageAction = quickSend || (isRandom && !sidebarOpen)
+  const stageAction = quickSend || (isRandom && !showSidePanel)
 
   function handleToggleFullscreen() {
     const node = roomRef.current
@@ -642,6 +650,14 @@ function MeetingRoom(props: ThemeLiveProps) {
     }
   }
 
+  function handleChatToggle() {
+    if (coach) return togglePane('chat')
+    setBottomChatOpen(!bottomChatOpen)
+    if (!bottomChatOpen && !immersive && !recording && !closing) {
+      window.requestAnimationFrame(() => input.current?.focus())
+    }
+  }
+
   function handleRevise() {
     setSidebarOpen(true)
     revise()
@@ -649,6 +665,27 @@ function MeetingRoom(props: ThemeLiveProps) {
 
   const strategyName = meta.strategies.find((item) => item.id === config.strategyId)?.name
   const candidateLevel = meta.candidates.find((item) => item.id === config.candidateId)?.name
+
+  const chatLog = <>
+    {history.map((turn, i) => (
+      <Fragment key={i}>
+        <Turn label={interviewerName} text={turn.question} />
+        <Turn
+          user
+          label={closing && i === history.length - 1 ? '我的提问' : candidateName}
+          text={turn.answer}
+        />
+      </Fragment>
+    ))}
+    <div className="turn-block" key={history.length} ref={question}>
+      <div className="turn-speaker">
+        <MessageSquare size={13} />
+        {current.followUp ? `${interviewerName} · 追问` : interviewerName}
+      </div>
+      <div className="turn-text">{current.question}</div>
+    </div>
+    {pending && <Turn user label={candidateName} text={pending} />}
+  </>
 
   const composerForm = !closing && !immersive && (
     <form
@@ -945,7 +982,7 @@ function MeetingRoom(props: ThemeLiveProps) {
       )}
 
       {/* Center Stage + Optional Collapsible Side Panel */}
-      <div className={`cm-room-body ${sidebarOpen ? 'has-side' : ''}`}>
+      <div className={`cm-room-body ${showSidePanel ? 'has-side' : ''}`}>
         <div className="cm-stage-wrap">
           <div className={`cm-stage is-${viewMode}`}>
             {/* Interviewer Tile (Left in grid, Main in speaker) */}
@@ -1052,7 +1089,7 @@ function MeetingRoom(props: ThemeLiveProps) {
 
               {(stageAction || asking || closing || (immersive && !closing && !reviewing && retaking) || (reviewing && effectiveAnalysis && !sidebarOpen)) && (
                 <div className="cm-stage-actions">
-                  {!sidebarOpen && randomNext}
+                  {!showSidePanel && randomNext}
                   {quickSend && <button className="btn btn-primary" disabled={locked || oversized || generating} onClick={() => void submit('answer')}>{pending ? '重新评估' : '发送回答'}</button>}
                   {asking && (
                     <button
@@ -1109,13 +1146,37 @@ function MeetingRoom(props: ThemeLiveProps) {
               )}
             </div>
           )}
+          {!coach && bottomChatOpen && (
+            <div className="cm-bottom-chat">
+              <div className="cm-bottom-chat-head">
+                <span className="cm-bottom-chat-title"><MessageSquare size={14} />聊天</span>
+                <div className="cm-bottom-chat-actions">
+                  {!immersive && !closing && history.length > 0 && (
+                    <button type="button" className="btn btn-sm btn-ghost" aria-expanded={bottomHistoryOpen}
+                      onClick={() => setBottomHistoryOpen(open => !open)}>
+                      {bottomHistoryOpen ? '收起记录' : '问答记录 (' + history.length + ')'}
+                    </button>
+                  )}
+                  <button type="button" className="icon-btn" aria-label="收起聊天" onClick={() => setBottomChatOpen(false)}>
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+              {(immersive || closing || bottomHistoryOpen) && (
+                <div className="live-log cm-bottom-chat-log" ref={transcript} role="log" aria-label="问答记录" tabIndex={0}>
+                  {chatLog}
+                </div>
+              )}
+              {immersive && !closing && <div className="cm-immersive-note">点击底部「语音回答」开始录音，再点「说完提交」。</div>}
+              {composerForm}
+            </div>
+          )}
         </div>
 
         {/* Collapsible Right Drawer */}
-        {sidebarOpen && (
-          <aside className="cm-side-panel" aria-label={coach ? '实时指导与聊天记录' : '聊天与输入'}>
+        {showSidePanel && (
+          <aside className="cm-side-panel" aria-label="实时指导与聊天记录">
             <div className="cm-side-head">
-              {coach ? (
                 <div className="segmented cm-side-tabs" role="tablist" aria-label="侧栏视图">
                   <button
                     type="button"
@@ -1139,12 +1200,6 @@ function MeetingRoom(props: ThemeLiveProps) {
                     聊天 ({history.length + 1})
                   </button>
                 </div>
-              ) : (
-                <strong>
-                  <MessageSquare size={15} />
-                  聊天与输入
-                </strong>
-              )}
               <button
                 type="button"
                 className="icon-btn"
@@ -1156,7 +1211,7 @@ function MeetingRoom(props: ThemeLiveProps) {
               </button>
             </div>
 
-            {coach && pane === 'coach' ? (
+            {pane === 'coach' ? (
               <div className="cm-side-coach">
                 <div className="cm-coach-status-bar">
                   <span className="pill tabular">
@@ -1220,24 +1275,7 @@ function MeetingRoom(props: ThemeLiveProps) {
                   aria-label="问答记录"
                   tabIndex={0}
                 >
-                  {history.map((turn, i) => (
-                    <Fragment key={i}>
-                      <Turn label={interviewerName} text={turn.question} />
-                      <Turn
-                        user
-                        label={closing && i === history.length - 1 ? '我的提问' : candidateName}
-                        text={turn.answer}
-                      />
-                    </Fragment>
-                  ))}
-                  <div className="turn-block" key={history.length} ref={question}>
-                    <div className="turn-speaker">
-                      <MessageSquare size={13} />
-                      {current.followUp ? `${interviewerName} · 追问` : interviewerName}
-                    </div>
-                    <div className="turn-text">{current.question}</div>
-                  </div>
-                  {pending && <Turn user label={candidateName} text={pending} />}
+                  {chatLog}
                 </div>
                 {isRandom && !pending && <div className="cm-side-actions">{randomNext}</div>}
                 <div className="cm-side-composer">
@@ -1289,8 +1327,8 @@ function MeetingRoom(props: ThemeLiveProps) {
             <span>{cameraOn ? '停止视频' : '开启视频'}</span>
           </button>
 
-          <button type="button" className={`cm-ctrl-btn ${sidebarOpen && pane === 'chat' ? 'is-on' : ''}`}
-            aria-expanded={sidebarOpen && pane === 'chat'} onClick={() => togglePane('chat')}
+          <button type="button" className={`cm-ctrl-btn ${chatOpen ? 'is-on' : ''}`}
+            aria-expanded={chatOpen} onClick={handleChatToggle}
             title={immersive ? '聊天记录' : '聊天与文字输入'}>
             <MessageSquare size={20} /><span>聊天</span>
           </button>

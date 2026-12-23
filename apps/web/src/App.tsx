@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Menu, Monitor, Smartphone, X } from 'lucide-react'
 import type {
   CreateInterviewInput,
@@ -10,6 +10,7 @@ import type {
 } from '@interviewlab/shared'
 import { BrandMark, navigation, type Destination } from './components/Icons'
 import { api, refreshMeta } from './lib/api'
+import { useProMode, setProMode } from './lib/preferences'
 import { setDebug } from './lib/debug'
 import { DebugOverlay } from './components/DebugOverlay'
 import { ThemeSwitcher } from './components/ThemeSwitcher'
@@ -22,6 +23,8 @@ import { Reports } from './pages/Reports'
 
 import { consumeReloadNav, setNavSnapshotGetter } from './themes/registry'
 import type { PageId as Page, ThemePackage, ThemeRuntimeContext } from './themes/types'
+
+const SimpleMode = lazy(() => import('./pages/SimpleMode'))
 
 export const primaryDestinations = [
   'home',
@@ -52,6 +55,7 @@ function loadWorkspace(): Promise<Workspace> {
 }
 
 export function App({ theme }: { theme: ThemePackage }) {
+  const proMode = useProMode()
   const [saved] = useState(consumeReloadNav)
   const Home = theme.pages?.Home ?? DefaultHome
   const Setup = theme.pages?.Setup ?? DefaultSetup
@@ -195,8 +199,8 @@ export function App({ theme }: { theme: ThemePackage }) {
     }
   }
   useLayoutEffect(() => {
-    setDebug(!!data?.settings.debug.enabled)
-  }, [data?.settings.debug.enabled])
+    setDebug(proMode && !!data?.settings.debug.enabled)
+  }, [proMode, data?.settings.debug.enabled])
   if (!data)
     return (
       <main className="workspace-loading">
@@ -245,6 +249,13 @@ export function App({ theme }: { theme: ThemePackage }) {
       projectSummary: profile.projectSummary,
     })
   function renderPage() {
+    if (!proMode && (page === 'home' || page === 'simulation' || page === 'coaching')) {
+      return <Suspense fallback={<div className="page-container"><div className="empty-state" role="status">正在加载默认模式…</div></div>}>
+        <SimpleMode key={page} {...{ meta, dashboard, session, busy, navigate }} profile={trainingProfile}
+          initialPreset={page === 'coaching' ? 'coach' : 'full-sim'} onEnablePro={() => setProMode(true)}
+          onStart={start} onResume={() => navigate('live')} onReport={openReport} />
+      </Suspense>
+    }
     if (live && session)
       return (
         <LiveView
@@ -307,6 +318,7 @@ export function App({ theme }: { theme: ThemePackage }) {
     )
   }
   const ctx: ThemeRuntimeContext = {
+    proMode,
     page,
     title,
     practiceSub,
@@ -536,7 +548,7 @@ export function WorkspaceFrame({
     .join(' ')
   return (
     <div className={classes}>
-      {settings.debug.enabled && <DebugOverlay page={title} session={live ? session : null} />}
+      {ctx.proMode && settings.debug.enabled && <DebugOverlay page={title} session={live ? session : null} />}
       {drawer && <div className="mobile-backdrop" onClick={() => setDrawer(false)} />}
       {!live &&
         (mobile ? (

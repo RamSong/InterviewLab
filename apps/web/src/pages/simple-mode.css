@@ -1,0 +1,18 @@
+.simple-mode { container: simple / inline-size; width: 100%; min-width: 0; }
+.simple-mode h2 { margin: 22px 0 12px; font-size: 16px; }
+.simple-mode .simple-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.simple-mode .simple-row > :is(h1,h2) { margin: 0; overflow-wrap: anywhere; }
+.simple-mode .simple-row > :is(.btn-ghost,.pill) { margin-left: auto; }
+.simple-mode header.simple-row > .pill { margin-left: 0; }
+.simple-mode .simple-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.simple-mode .simple-cards .select-card { min-width: 0; display: grid; gap: 8px; text-align: left; padding: 18px; align-content: start; }
+.simple-mode .simple-cards strong { font-size: 16px; }
+.simple-mode .simple-row svg { color: var(--ink-primary); }
+.simple-mode :is(.select-card,.btn,.flat-row)[aria-pressed=true] { border-color: var(--ink-primary); background: var(--surface-subtle); color: var(--text); }
+.simple-mode .simple-topics { margin-top: 16px; display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.simple-mode .simple-start { width: 100%; margin: 24px 0; }
+@container simple (max-width: 580px) {
+  .simple-mode .simple-cards { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .simple-mode .simple-cards .select-card { padding: 12px; gap: 4px; }
+  .simple-mode .simple-row { gap: 6px; }
+}

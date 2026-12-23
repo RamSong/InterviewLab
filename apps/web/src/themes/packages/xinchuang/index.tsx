@@ -27,7 +27,7 @@ function XinchuangShell({ ctx }: { ctx: ThemeRuntimeContext }) {
   if (ctx.mobile || ctx.live) return <WorkspaceFrame ctx={ctx} className="xc-shell" header={null} />
   const level = ctx.meta.candidates.find(item => item.id === ctx.profile.candidateId)?.name
   return <div className="app-shell xc-shell xc-desktop">
-    {ctx.settings.debug.enabled && <DebugOverlay page={ctx.title} session={null} />}
+    {ctx.proMode && ctx.settings.debug.enabled && <DebugOverlay page={ctx.title} session={null} />}
     <header className="xc-banner no-print">
       <button aria-label="切换导航栏" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}><PanelLeft size={18}/></button>
       <button className="xc-brand" onClick={() => ctx.navigate('home')}><Landmark size={24}/> InterviewLab <span>政企信创测评平台</span></button>

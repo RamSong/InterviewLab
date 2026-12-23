@@ -5,6 +5,7 @@
   --text: #09090b;
 }
 
+.studio-home .home-avatar { display: none; }
 .studio-home .mode-entry-grid { grid-template-columns: 1fr; gap: 10px; }
 .studio-home .mode-entry-card { padding-block: 15px; }
 .studio-home .mode-entry-sub { padding-left: 23px; }

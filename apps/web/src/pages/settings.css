@@ -107,3 +107,17 @@
   .settings-page .pref-tabs button { justify-content: center; }
   .provider-modal.position-modal { width: min(360px,94vw); }
 }
+
+.settings-page .avatar-picker { gap: 10px; font-size: 13px; }
+.avatar-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-page .avatar-preview { width: 56px; height: 56px; border-radius: 50%; }
+.settings-page .avatar-choice {
+  width: 40px; height: 40px; padding: 2px; cursor: pointer; background: var(--surface);
+  border: 2px solid transparent; border-radius: 50%;
+}
+.settings-page .avatar-choice svg { display: block; width: 100%; height: 100%; }
+.avatar-choice:hover { border-color: var(--border-strong); }
+.avatar-choice[aria-pressed=true] { border-color: var(--ink-primary); }
+@container preferences (max-width: 620px) {
+  .pref-grid:has(.avatar-picker) { grid-template-columns: minmax(0, 1fr); }
+}

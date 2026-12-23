@@ -26,6 +26,8 @@ import {
 import { api } from '../lib/api'
 import { audioDevice, effectiveAsrMode, effectiveTtsMode, playSpeech, record, stopSpeech } from '../lib/audio'
 import type { BrowserVoiceOption } from '../lib/browser-speech'
+import { AvatarVisual, SELF_AVATAR_PRESETS, INTERVIEWER_AVATAR_PRESETS } from '../components/Avatars'
+import { compressAvatarImage, resetAvatar, setAvatar, setProMode, useAvatar, useProMode, type AvatarRole } from '../lib/preferences'
 import './settings.css'
 
 type Props = { settings: PublicSettingsView; onChange: (settings: PublicSettingsView) => void }
@@ -503,7 +505,47 @@ function TtsFields({
   )
 }
 
+function AvatarPicker({ role }: { role: AvatarRole }) {
+  const value = useAvatar(role)
+  const input = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState('')
+  const [processing, setProcessing] = useState(false)
+  const self = role === 'self'
+  const title = self ? '我的头像（候选人）' : '面试官头像（对面）'
+  async function select(choice?: string | File) {
+    setError('')
+    setProcessing(true)
+    try {
+      if (!choice) resetAvatar(role)
+      else setAvatar(role, typeof choice === 'string' ? choice : await compressAvatarImage(choice))
+    } catch (err) { setError(errorText(err)) }
+    finally { setProcessing(false) }
+  }
+  return <fieldset className="pref-form avatar-picker" disabled={processing} aria-label={title}>
+    <strong>{title}</strong>
+    <div className="avatar-options">
+      <AvatarVisual className="avatar-preview" role={role} value={value} />
+      <input hidden ref={input} type="file" accept="image/*" aria-label={title} onChange={event => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (file) void select(file)
+      }} />
+      <button type="button" className="btn btn-sm" onClick={() => input.current?.click()}>{processing ? '处理中…' : '上传图片'}</button>
+      <button type="button" className="btn btn-sm btn-ghost" onClick={() => void select()}>恢复默认</button>
+    </div>
+    <div className="avatar-options">
+      {(self ? SELF_AVATAR_PRESETS : INTERVIEWER_AVATAR_PRESETS).map(({ id, label }) => (
+        <button key={id} type="button" className="avatar-choice" aria-pressed={id === value} aria-label={label} title={label} onClick={() => void select(id)}>
+          <AvatarVisual role={role} value={id} />
+        </button>
+      ))}
+    </div>
+    {error && <small className="pref-error" role="alert">{error}</small>}
+  </fieldset>
+}
+
 export function Settings({ settings, onChange }: Props) {
+  const proMode = useProMode()
   const [tab, setTab] = useState<Tab>('llm')
   const [draft, setDraft] = useState(settings)
   const [editing, setEditing] = useState<ProviderProfileView | 'new' | null>(null)
@@ -736,9 +778,12 @@ export function Settings({ settings, onChange }: Props) {
   return (
     <div className="page-container settings-page">
       <h1 className="page-h1">系统设置</h1>
-      <p className="page-subtitle">配置面试模型、语音输入与面试官朗读。</p>
+      <p className="page-subtitle">选择练习模式、头像和语音偏好。</p>
       <fieldset className="pref-form" disabled={!!busy} style={{ marginBottom: 18 }}>
-        <Switch
+        <section className="card pref-group">
+          <Switch label="专业模式" checked={proMode} change={setProMode}
+            hint="开启后可配置模型、语音渠道和追问策略。关闭后，回到首页即可选择预设开始练习。" />
+        {proMode && <Switch
           label="调试模式"
           hint="立即保存开关，在各页面显示请求、模型与语音耗时。"
           checked={settings.debug.enabled}
@@ -756,8 +801,15 @@ export function Settings({ settings, onChange }: Props) {
               .catch((e) => setNotice({ text: errorText(e), error: true }))
               .finally(() => setBusy(''))
           }}
-        />
+        />}
+        </section>
+        <section className="card pref-group">
+          <h2>头像设置</h2>
+          <div className="pref-grid"><AvatarPicker role="self" /><AvatarPicker role="interviewer" /></div>
+          <small>专业模式和头像仅保存在此浏览器，修改后立即生效。图片不超过 10 MB，会自动居中裁剪。</small>
+        </section>
       </fieldset>
+      {proMode ? <>
       <div className="pref-tabs" role="group" aria-label="设置类别">
         {tabs.map(([key, label, Icon]) => (
           <button
@@ -941,6 +993,15 @@ export function Settings({ settings, onChange }: Props) {
           )}
         </section>
       </div>
+      </> : <section className="card pref-group">
+        <h2>基础语音偏好</h2>
+        <fieldset className="pref-form" disabled={!!busy}>
+          <Switch label="启用语音输入" checked={draft.asr.enabled} change={enabled => update('asr', { enabled })} />
+          <Switch label="启用语音播报" checked={draft.tts.enabled} change={enabled => update('tts', { enabled })} />
+          <Switch label="自动朗读面试问题" checked={draft.tts.autoPlay} change={autoPlay => update('tts', { autoPlay })} />
+        </fieldset>
+        <small>保存后生效。关闭语音输入也可以打字回答。</small>
+      </section>}
       <div className="pref-actions">
         <div aria-live="polite" className={notice?.error ? 'pref-error' : undefined}>
           {busy ||
@@ -955,10 +1016,10 @@ export function Settings({ settings, onChange }: Props) {
               ''
             ))}
         </div>
-        <button className="btn btn-ghost" disabled={!!busy} onClick={() => save(true)}>
+        {proMode && <button className="btn btn-ghost" disabled={!!busy} onClick={() => save(true)}>
           <RotateCcw />
           恢复默认
-        </button>
+        </button>}
         <button className="btn btn-primary" disabled={!!busy || !dirty} onClick={() => save()}>
           <Save />
           保存设置

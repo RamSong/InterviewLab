@@ -64,6 +64,7 @@ export type ThemeReportProps = {
 }
 
 export type ThemeRuntimeContext = Pick<ThemeHomeProps, 'meta' | 'profile' | 'dashboard' | 'session'> & {
+  proMode: boolean
   page: PageId
   title: string
   practiceSub: PracticeId | null

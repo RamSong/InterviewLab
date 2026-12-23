@@ -1,5 +1,10 @@
 import { useId } from 'react'
 
+import { isCustomAvatar, presets, useAvatar, type AvatarRole } from '../lib/preferences'
+
+export const SELF_AVATAR_PRESETS = presets.self
+export const INTERVIEWER_AVATAR_PRESETS = presets.interviewer
+
 type Props = { className?: string }
 function Portrait({ className, formal = false }: Props & { formal?: boolean }) {
   const id = useId()
@@ -28,5 +33,55 @@ function Portrait({ className, formal = false }: Props & { formal?: boolean }) {
     </g>
   </svg>
 }
-export function YouthAvatar(props: Props) { return <Portrait {...props} /> }
-export function InterviewerAvatar(props: Props) { return <Portrait {...props} formal /> }
+
+const colors: Record<string, [string, string, string]> = {
+  'self-bob': ['#c9f4ea', '#0d9488', '#243650'],
+  'self-glasses': ['#e2dcff', '#6652bb', '#25223c'],
+  'self-warm': ['#ffedc8', '#e87536', '#713d2b'],
+  'interviewer-woman': ['#eee0f8', '#714692', '#39263e'],
+  'interviewer-architect': ['#cbdbe9', '#25405d', '#64748b'],
+  'interviewer-hr': ['#ffdfd7', '#b84a61', '#68332d'],
+}
+export function AvatarVisual({ role, value, className }: Props & { role: AvatarRole; value: string }) {
+  const id = useId()
+  if (isCustomAvatar(value)) return <img src={value} alt="" aria-hidden="true" className={`avatar-img ${className ?? ''}`} />
+  const palette = colors[value]
+  const robot = value === 'interviewer-coach'
+  const badge = value === 'self-minimal'
+  if (!palette && !robot && !badge) return <Portrait className={className} formal={role === 'interviewer'} />
+  const [bg, coat, hair] = palette ?? ['#d9e8ff', '#2457ac', '#17366c']
+  const glasses = value === 'self-glasses' || value === 'interviewer-architect'
+  const long = ['self-bob', 'interviewer-woman', 'interviewer-hr'].includes(value)
+  return <svg className={className} viewBox="0 0 96 96" width="100%" height="100%" aria-hidden="true">
+    <defs><clipPath id={id}><circle cx="48" cy="48" r="48" /></clipPath></defs>
+    <g clipPath={`url(#${id})`}>
+      <rect width="96" height="96" fill={bg} />
+      {robot ? <>
+        <path stroke={coat} strokeWidth="4" d="M48 16v14M14 46v12m68-12v12" />
+        <circle cx="48" cy="15" r="5" fill={coat}/>
+        <rect x="17" y="26" width="62" height="50" rx="19" fill="white" />
+        <rect x="23" y="33" width="50" height="35" rx="14" fill={hair} />
+        <path stroke="#5eecde" strokeWidth="5" strokeLinecap="round" d="M37 45v6m22-6v6M43 58q5 4 10 0" />
+      </> : badge ? <>
+        <circle cx="48" cy="35" r="16" fill={coat}/><path fill={coat} d="M14 88a34 32 0 0 1 68 0Z" />
+      </> : <>
+        {long && <rect x="19" y="13" width="58" height={value === 'self-bob' ? 50 : 67} rx="25" fill={hair} />}
+        {value === 'interviewer-hr' && <circle cx="64" cy="19" r="13" fill={hair} />}
+        <path fill={coat} d="M9 98Q15 66 48 66T87 98Z" />
+        <path fill="#fff" d={role === 'self' ? 'M32 69Q48 87 64 69Q48 99 32 69' : 'M32 69L48 91L64 69Z'} />
+        <rect x="40" y="56" width="16" height="19" rx="7" fill="#edac84" />
+        <rect x="26" y="18" width="44" height="49" rx="22" fill="#ffceaa" />
+        <path fill={hair} d={long ? 'M24 45Q14 12 48 11Q77 10 72 46L56 25Q49 37 24 45' : 'M25 43L18 22L30 23L28 12Q75 2 71 44L59 27Q45 35 29 30Z'} />
+        <g fill="#263249"><circle cx="39" cy="44" r="2.4"/><circle cx="57" cy="44" r="2.4"/></g>
+        {glasses && <g fill="none" stroke="#263249" strokeWidth="2"><circle cx="38" cy="44" r="8"/><circle cx="58" cy="44" r="8"/><path d="M46 43h4"/></g>}
+        <path d="M42 55q6 6 12 0" fill="none" stroke="#ae5442" strokeWidth="2" strokeLinecap="round" />
+      </>}
+    </g>
+  </svg>
+}
+export function YouthAvatar(props: Props) {
+  return <AvatarVisual {...props} role="self" value={useAvatar('self')} />
+}
+export function InterviewerAvatar(props: Props) {
+  return <AvatarVisual {...props} role="interviewer" value={useAvatar('interviewer')} />
+}
