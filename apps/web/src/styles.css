@@ -1726,3 +1726,23 @@ svg.theme-thumb {
 .practice-card-foot b { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-primary); }
 .is-mobile .practice-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .is-mobile .practice-role-bar .topic-tags { margin-left: 0; }
+
+.app-modal-backdrop {
+  position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 16px;
+  background: var(--backdrop-bg); backdrop-filter: blur(3px);
+}
+.app-modal {
+  display: grid; gap: 14px; width: min(420px, 100%); max-height: 100%; overflow: auto;
+  background: var(--surface); color: var(--text); border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-modal); padding: 20px 22px;
+}
+.app-modal-head, .app-modal-actions { display: flex; align-items: center; gap: 10px; }
+.app-modal-head { justify-content: space-between; }
+.app-modal-head h2 { margin: 0; font-size: 18px; }
+.app-modal-desc { margin: 0; color: var(--text-secondary); line-height: 1.7; font-size: 14px; }
+.app-modal-actions { justify-content: flex-end; flex-wrap: wrap; }
+.app-modal-actions .btn-danger-solid { background: var(--sem-red); border-color: transparent; color: white; }
+.app-modal-actions .btn-danger-solid:hover:not(:disabled) { background: #bc283b; color: white; }
+.app-modal-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
+.is-mobile .app-modal-actions .btn { width: 100%; }
+@media (max-width: 480px) { .app-modal-actions .btn { width: 100%; } }

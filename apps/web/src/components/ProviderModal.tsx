@@ -67,7 +67,7 @@ const defaults = {
   engineType: '16k_zh',
   region: 'ap-beijing',
   timeoutMs: '4000',
-  voiceType: '501004',
+  voiceType: '501006',
   sampleRate: '24000',
   codec: 'mp3',
 }

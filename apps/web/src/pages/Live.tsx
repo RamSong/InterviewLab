@@ -1,3 +1,4 @@
+import { ConfirmModal } from '../components/ConfirmModal'
 import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUp, AudioLines, BookOpen, Check, Clock3, Code2,
@@ -57,7 +58,7 @@ function useAudio(settings: PublicSettingsView, prompt: string, autoSpeak: boole
     setSpeaking(true)
     setError('')
     try {
-      await playSpeech(prompt, roleVoice && settings.tts.voiceType === 501004 && !settings.tts.useIndependentCreds && !settings.tencent.useCustom ? {...settings,tts:{...settings.tts,voiceType:roleVoice}} : settings)
+      await playSpeech(prompt, roleVoice && settings.tts.voiceType === 501006 && !settings.tts.useIndependentCreds && !settings.tencent.useCustom ? {...settings,tts:{...settings.tts,voiceType:roleVoice}} : settings)
     } catch (error) {
       if (id === playbackId.current) setError(message(error))
     } finally {
@@ -337,12 +338,13 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
     prevSpeaking.current = audio.speaking
   }, [coach, audio.speaking, recording, dirty])
 
+  const [modal, setModal] = useState<'end' | 'leave' | 'random' | null>(null)
   async function submit(action: Action, spoken?: string, confirmed = false) {
     if (sending.current || busy || (action !== 'finish' && recording && spoken === undefined)) return
     const response = spoken ?? answer
     if (action === 'answer' && (generating || !response || response.length > 6000 || (!immersive && !dirty && spoken === undefined))) return
-    if (action === 'next-random' && dirty && !window.confirm('换题会丢弃未提交的内容，确定继续吗？')) return
-    if (action === 'finish' && !confirmed && dirty && !window.confirm('结束后仅评估已提交的回答，未发送的内容将丢失。确定结束吗？')) return
+    if (!confirmed && dirty && action === 'next-random') return setModal('random')
+    if (!confirmed && dirty && action === 'finish') return openEndModal()
     if (action === 'finish' && recording) audio.cancel()
     sending.current = true
     audio.silence()
@@ -369,26 +371,28 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
     }
   }
 
-  function forceEnd() {
-    if (busy || sending.current) return false
-    const notice = canFinish
-      ? '强制结束会议将丢弃未提交的内容，并根据已提交的回答生成评估报告。确定结束吗？'
-      : '尚未完成计分回答，强制结束后无法继续本场会议，也不会生成报告。确定结束吗？'
-    if (!window.confirm(notice)) return false
-    if (canFinish) void submit('finish', undefined, true)
-    else {
-      audio.cancel()
-      audio.silence()
-      ;(onForceEnd ?? onExit)()
-    }
-    return true
+  function openEndModal() {
+    if (!busy && !sending.current) setModal('end')
   }
 
-  function leave() {
-    if ((recording || dirty) && !window.confirm('面试进度会保留，可从首页继续。未提交的内容会丢失，确定离开吗？')) return
+  function confirmLeave(discard = false) {
+    setModal(null)
     audio.cancel()
     audio.silence()
-    onExit()
+    if (discard && onForceEnd) onForceEnd()
+    else onExit()
+  }
+
+  function requestLeave() {
+    if (busy || sending.current) return
+    if (recording || dirty) setModal('leave')
+    else confirmLeave()
+  }
+
+  function confirmFinishAndAnalyze() {
+    if (!canFinish || busy || sending.current) return
+    setModal(null)
+    void submit('finish', undefined, true)
   }
 
   function revise() {
@@ -411,16 +415,9 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
   const [micAutoEnabled, setMicAutoEnabled] = useState(true)
   const micTurn = useRef<number | null>(null)
   const micRequestedRef = useRef(false)
-  const [micTipVisible, setMicTipVisible] = useState(() => settings.asr.enabled && !closing && !pending)
-  const dismissMicTip = useCallback(() => setMicTipVisible(false), [])
-  useEffect(() => {
-    if (!micTipVisible) return
-    const timer = window.setTimeout(dismissMicTip, 3200)
-    return () => window.clearTimeout(timer)
-  }, [micTipVisible, dismissMicTip])
   useEffect(() => {
     if (!settings.asr.enabled || session.status !== 'in_progress' || !current || micPermission !== 'pending' ||
-        micRequestedRef.current || awaitingSpeech || pending || closing || generating || busy || recording) return
+        modal || micRequestedRef.current || awaitingSpeech || pending || closing || generating || busy || recording) return
     micRequestedRef.current = true
     void requestMicPermission().then(result => {
       if (!active.current) return
@@ -430,13 +427,9 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
         setError(result.error ?? '请允许访问麦克风。')
       }
     })
-  }, [settings.asr.enabled, session.status, current, micPermission, awaitingSpeech, pending, closing, generating, busy, recording])
+  }, [modal, settings.asr.enabled, session.status, current, micPermission, awaitingSpeech, pending, closing, generating, busy, recording])
 
-  const submitOnStop = useRef(false)
-  const stopWhenReady = useRef(false)
-  const spaceDownAt = useRef<number | null>(null)
   function markMicTurn() {
-    dismissMicTip()
     if (!recording) {
       if (coach) setPane('chat')
       micRequestedRef.current = true
@@ -448,27 +441,21 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
     if (audio.mic === 'listening') setMicPermission('granted')
   }, [audio.mic])
 
-  function startVoice(autoSubmit: boolean) {
+  function dictate() {
     markMicTurn()
-    if (recording) {
-      void audio.toggleMic(() => {})
-      return
-    }
-    submitOnStop.current = autoSubmit
-    stopWhenReady.current = false
-    const base = immersive ? '' : draft
-    if (immersive) setDraft('')
-    const combine = (text: string) => [base.trimEnd(), text].filter(Boolean).join(' ')
-    void audio.toggleMic(text => setDraft(combine(text)), text => {
-      if (!submitOnStop.current) return
+    const base = draft
+    void audio.toggleMic(text => setDraft(base + text))
+  }
+
+  function captureAnswer() {
+    markMicTurn()
+    if (!recording) setDraft('')
+    void audio.toggleMic(setDraft, text => {
       if (!text) return setError('未识别到有效语音，请靠近麦克风重新作答。')
-      const response = [combine(text).trim(), code.trim()].filter(Boolean).join('\n\n')
-      if (response.length > 6000) return setError('回答超过 6000 字，请精简后重新录音。')
-      void submit('answer', response)
+      if (text.length > 6000) return setError('回答超过 6000 字，请精简后重新录音。')
+      void submit('answer', text)
     })
   }
-  function dictate() { startVoice(false) }
-  function captureAnswer() { startVoice(true) }
 
   // One automatic attempt per turn. A silent timeout or failed connection must not restart recording.
   const startListening = useEffectEvent(() => {
@@ -477,12 +464,12 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
     else dictate()
   })
   useEffect(() => {
-    if (manualCoachMic || !settings.asr.enabled || micPermission !== 'granted' || recording || awaitingSpeech ||
+    if (modal || manualCoachMic || !settings.asr.enabled || micPermission !== 'granted' || recording || awaitingSpeech ||
         generating || busy || pending || closing || !current || draft || code) return
     if (micTurn.current === session.version && !micAutoEnabled) return
     const timer = window.setTimeout(startListening, 250)
     return () => window.clearTimeout(timer)
-  }, [manualCoachMic, settings.asr.enabled, micPermission, micAutoEnabled, recording, awaitingSpeech, generating, busy,
+  }, [modal, manualCoachMic, settings.asr.enabled, micPermission, micAutoEnabled, recording, awaitingSpeech, generating, busy,
       pending, closing, current, session.version, draft, code])
 
   function discardRevision() {
@@ -519,60 +506,12 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
   const coachDot = busy ? 'amber' : recording || dirty || analysis ? '' : 'muted'
   const micDisabled = generating || Boolean(busy) || (audio.speaking && !settings.tts.autoInterrupt)
   const reviewing = Boolean(pending && !retaking)
-  const stopSpaceVoice = useEffectEvent(() => {
-    submitOnStop.current = true
-    if (audio.mic === 'starting') stopWhenReady.current = true
-    if (audio.mic === 'listening') {
-      stopWhenReady.current = false
-      void audio.toggleMic(() => {})
-    }
-  })
-  useEffect(() => {
-    if (audio.mic === 'listening' && stopWhenReady.current) stopSpaceVoice()
-    if (audio.mic === 'idle') spaceDownAt.current = null
-  }, [audio.mic])
-  const spaceVoice = useEffectEvent((event: KeyboardEvent) => {
-    if (event.code !== 'Space' || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
-        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable],dialog,[role="dialog"],[role="listbox"],[role="textbox"]')) return
-    if (document.querySelector('dialog[open],[role="dialog"],[role="listbox"]') || !current || closing ||
-        !settings.asr.enabled || generating || busy || (reviewing && immersive) || (!recording && micDisabled)) return
-    event.preventDefault()
-    if (event.repeat || audio.mic === 'processing') return
-    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
-    dismissMicTip()
-    if (recording) {
-      spaceDownAt.current = null
-      stopSpaceVoice()
-    } else {
-      spaceDownAt.current = performance.now()
-      startVoice(true)
-    }
-  })
-  useEffect(() => {
-    function release(event: KeyboardEvent) {
-      if (event.code !== 'Space' || spaceDownAt.current === null) return
-      event.preventDefault()
-      const duration = performance.now() - spaceDownAt.current
-      spaceDownAt.current = null
-      if (duration >= 380) stopSpaceVoice()
-    }
-    function blur() { spaceDownAt.current = null }
-    window.addEventListener('keydown', spaceVoice)
-    window.addEventListener('keyup', release)
-    window.addEventListener('blur', blur)
-    return () => {
-      window.removeEventListener('keydown', spaceVoice)
-      window.removeEventListener('keyup', release)
-      window.removeEventListener('blur', blur)
-    }
-  }, [])
   const narration = closing ? status : audio.speaking ? '面试官正在语音提问…'
     : busy || recording || generating ? status
     : reviewing ? '本轮已评估，可以确认或重新语音作答。'
     : retaking ? '请重新语音作答，提交后会重新评估本轮。'
     : '点击麦克风开始回答，说完后点击提交。'
-  const liveCaption = reviewing ? pending : draft
+  const liveCaption = reviewing && !draft ? pending : draft
   const effectiveAnalysis = analysis && expiredVersion === session.version && analysis.commentaryStatus === 'pending'
     ? { ...analysis, commentaryStatus: 'failed' as const }
     : analysis
@@ -588,16 +527,37 @@ export function useLiveController({ session, meta, settings, candidateName, onCh
     busy, error, setError, generating, timedOut, setTimedOut, retry, setRetry,
     audio, recording, input, transcript, question, feedback, captions,
     answer, oversized, locked, dirty, phase, closing, asking, canFinish, isRandom, isOpenProject, confirmLabel,
-    submit, leave, forceEnd, revise, dictate, captureAnswer, discardRevision,
-    micTipVisible, dismissMicTip, micLabel, micStatus, progress, reading, status, coachStatus, coachDot, micDisabled, reviewing, narration, liveCaption,
+    modal, setModal, openEndModal, requestLeave, confirmLeave, confirmFinishAndAnalyze,
+    submit, revise, dictate, captureAnswer, discardRevision,
+    micLabel, micStatus, progress, reading, status, coachStatus, coachDot, micDisabled, reviewing, narration, liveCaption,
     interviewer, interviewerName, position, positionName, candidateName: candidateName?.trim() || '候选人',
   }
 }
 
 export type LiveController = ReturnType<typeof useLiveController>
 
-export function MicShortcutTip({ dismiss }: { dismiss: () => void }) {
-  return <span className="mic-shortcut-tip" role="status" onClick={dismiss}>空格开始，再按提交 · 长按松手提交</span>
+export function LiveDialogs({ c, stopCamera }: { c: LiveController; stopCamera?: () => void }) {
+  const close = () => c.setModal(null)
+  const name = stopCamera ? '会议' : '面试'
+  if (c.modal === 'leave') return <ConfirmModal open title={'离开' + name} onClose={close}
+    description="面试进度会保留，可从首页继续。当前未提交的内容将会丢失，确定离开吗？"
+    actions={[
+      { label: '继续作答', onClick: close },
+      { label: '离开并返回首页', variant: 'primary', onClick: () => { stopCamera?.(); c.confirmLeave() } },
+    ]} />
+  if (c.modal === 'random') return <ConfirmModal open title="更换题目" onClose={close}
+    description="换题会丢弃未提交的内容，确定继续吗？" actions={[
+      { label: '继续作答', onClick: close },
+      { label: '随机下一道', variant: 'primary', onClick: () => { close(); void c.submit('next-random', undefined, true) } },
+    ]} />
+  return <ConfirmModal open={c.modal === 'end'} title={'结束' + name} onClose={close}
+    description={'强制结束后无法从首页继续，也不会生成报告。未提交的内容将丢失。' +
+      (c.canFinish ? '分析只包含已提交的回答。' : '至少提交一轮计分回答后才能分析。')}
+    actions={[
+      { label: '强制结束不保存', variant: 'danger', onClick: () => { stopCamera?.(); c.confirmLeave(true) } },
+      { label: '以当前进度完成并分析', variant: 'primary', disabled: !c.canFinish || Boolean(c.busy),
+        onClick: () => { stopCamera?.(); c.confirmFinishAndAnalyze() } },
+    ]} />
 }
 
 export function Live(props: ThemeLiveProps) {
@@ -612,15 +572,14 @@ function Studio(props: ThemeLiveProps) {
     inputMode, setInputMode, editingVoice, setEditingVoice, draft, setDraft, codeOpen, setCodeOpen, code, setCode,
     busy, error, setError, generating, timedOut, setTimedOut, setRetry,
     audio, recording, input, transcript, question, feedback, captions,
-    answer, oversized, locked, dirty, phase, closing, asking, canFinish, isRandom, isOpenProject, confirmLabel,
-    submit, leave, revise, dictate, captureAnswer, discardRevision,
-    micTipVisible, dismissMicTip, micLabel, micStatus, progress, reading, status, coachStatus, coachDot, micDisabled, reviewing, narration, liveCaption,
+    answer, oversized, locked, dirty, phase, closing, asking, isRandom, isOpenProject, confirmLabel,
+    submit, requestLeave, openEndModal, revise, dictate, captureAnswer, discardRevision,
+    micLabel, micStatus, progress, reading, status, coachStatus, coachDot, micDisabled, reviewing, narration, liveCaption,
     interviewerName,
   } = c
 
   if (!current || session.status !== 'in_progress') return null
 
-  const micTip = micTipVisible && settings.asr.enabled && !closing && <MicShortcutTip dismiss={dismissMicTip} />
   const closingActions = <div className="dialogue-actions">
     {asking && <button type="button" className="btn btn-sm btn-ghost" disabled={locked || dirty}
       onClick={() => void submit('answer', '暂时没有问题')}>暂时没有问题</button>}
@@ -650,8 +609,7 @@ function Studio(props: ThemeLiveProps) {
     {codeOpen && <textarea value={code} className="composer-code" aria-label="附带代码" readOnly={locked || generating}
       placeholder="补充伪代码或架构要点…" onChange={event => setCode(event.target.value)} />}
     {limit}
-    <div className="composer-bar mic-tip-anchor">
-      {micTip}
+    <div className="composer-bar">
       <button type="button" className="btn btn-sm btn-ghost" disabled={locked} onClick={() => setInputMode('voice')}
         title="切换到语音面板" aria-label="语音面板"><AudioLines />语音面板</button>
       {settings.asr.enabled && <button type="button" disabled={micDisabled} aria-label={micLabel} title={micLabel}
@@ -684,8 +642,7 @@ function Studio(props: ThemeLiveProps) {
     {(draft || editingVoice) && draftField}
     {code && <div className="live-limit">已附代码，切回文字模式可修改</div>}
     {limit}
-    <div className="voice-controls mic-tip-anchor">
-      {micTip}
+    <div className="voice-controls">
       <button type="button" className="btn btn-sm" disabled={locked} onClick={() => setInputMode('text')}>
         <Keyboard />文字模式
       </button>
@@ -718,8 +675,7 @@ function Studio(props: ThemeLiveProps) {
     {!closing && !settings.asr.enabled && <div role="alert">请返回系统设置，开启语音识别后再使用沉浸模式。</div>}
     {!settings.tts.enabled && <div role="alert">语音合成已关闭，可直接阅读字幕。</div>}
     {(asking || closing) && closingActions}
-    {!closing && !reviewing && <div className="immersive-controls mic-tip-anchor">
-      {micTip}
+    {!closing && !reviewing && <div className="immersive-controls">
       {settings.asr.enabled && <button type="button" ref={micButton}
         className={`btn btn-lg live-mic ${recording ? 'btn-danger-outline' : 'btn-primary'}`}
         disabled={micDisabled || audio.mic === 'processing'} onClick={captureAnswer}>
@@ -752,15 +708,16 @@ function Studio(props: ThemeLiveProps) {
   </div>
 
   return <section className="live" aria-label={coach ? '实时指导' : '完整模拟'}>
+    <LiveDialogs c={c} />
     <header className="topbar live-header">
-      <button className="btn btn-sm btn-ghost" onClick={leave} disabled={Boolean(busy)} aria-label="返回工作台">
+      <button className="btn btn-sm btn-ghost" onClick={requestLeave} disabled={Boolean(busy)} aria-label="返回工作台">
         <ArrowLeft /><span>返回工作台</span>
       </button>
       <h1>{meta.positions[config.positionId]?.shortName} · {coach ? '实时指导' : '完整模拟'}</h1>
       {config.questionMode==='ai' && config.focusTopic && <span className="pill live-focus-topic" title={config.focusTopic}>聚焦 · {config.focusTopic}</span>}
       <Timer startedAt={session.startedAt} />
-      <button disabled={locked || !canFinish} className="btn btn-sm btn-danger-outline" onClick={() => void submit('finish')}
-        title={canFinish ? '结束并生成评估报告' : '提交至少一轮回答后可生成报告'}>{closing ? '查看报告' : '结束'}</button>
+      <button disabled={Boolean(busy)} className="btn btn-sm btn-danger-outline" onClick={closing ? () => void submit('finish') : openEndModal}
+        title={closing ? '查看报告' : '结束面试'}>{closing ? '查看报告' : '结束'}</button>
     </header>
     {generating && timedOut && <div className="live-error" role="alert">暂时无法获取新问题。<button className="btn btn-sm" onClick={()=>{setTimedOut(false);setRetry(n=>n+1)}}>重试</button></div>}
     {error && <div className="live-error" role="alert">{error}
@@ -832,7 +789,7 @@ function Studio(props: ThemeLiveProps) {
           <button className="btn btn-primary" disabled={locked || dirty} onClick={() => void submit(isRandom ? 'next-random' : 'confirm-round')}>
             {busy ? status : isRandom ? <><Shuffle />随机下一道</> : confirmLabel}<ArrowRight />
           </button>
-          {isRandom && <button className="btn" disabled={locked} onClick={() => void submit('finish')}>结束并查看报告</button>}
+          {isRandom && <button className="btn" disabled={locked} onClick={openEndModal}>结束面试</button>}
           {dirty && !immersive && <button disabled={locked} className="btn btn-sm btn-ghost" onClick={discardRevision}>放弃未提交的修改</button>}
         </div>}
       </aside>}
