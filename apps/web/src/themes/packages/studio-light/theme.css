@@ -153,7 +153,7 @@
   transform: translateY(1px) scale(0.98);
 }
 
-:root[data-theme="studio-light"][data-accent="multi"] .btn:where(:not(.btn-primary, .btn-ghost, .btn-danger-outline, [aria-pressed=true])) {
+:root[data-theme="studio-light"][data-accent="multi"] .btn:where(:not(.btn-primary, .btn-ghost, .btn-danger-outline, .btn-danger-solid, [aria-pressed=true])) {
   background: #ffffff;
   border: 1.5px solid #ead9ae;
   color: #1e3a8a;
@@ -161,7 +161,7 @@
   font-weight: 700;
 }
 
-:root[data-theme="studio-light"][data-accent="multi"] .btn:where(:not(.btn-primary, .btn-ghost, .btn-danger-outline, [aria-pressed=true])):hover:not(:disabled) {
+:root[data-theme="studio-light"][data-accent="multi"] .btn:where(:not(.btn-primary, .btn-ghost, .btn-danger-outline, .btn-danger-solid, [aria-pressed=true])):hover:not(:disabled) {
   background: #fff9ec;
   border-color: #e8c36a;
 }
@@ -253,3 +253,5 @@
     color: #000000;
   }
 }
+
+:root[data-theme="studio-light"][data-accent="multi"] .app-modal { border: 2px solid #e9bf63; border-radius: 22px; box-shadow: 0 18px 64px #3057ad30; }

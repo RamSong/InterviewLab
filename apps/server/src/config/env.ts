@@ -77,7 +77,7 @@ export function loadEnv(root = process.cwd(), vars?: NodeJS.ProcessEnv) {
       secretKey,
     },
     asr: { mode: asrMode, enabled: e.ASR_ENABLED !== 'false' },
-    tts: { mode: ttsMode, enabled: e.TTS_ENABLED !== 'false', voiceType: Number(e.TTS_VOICE_TYPE || 501004) },
+    tts: { mode: ttsMode, enabled: e.TTS_ENABLED !== 'false', voiceType: Number(e.TTS_VOICE_TYPE || 501006) },
   })
   let secret = e.SESSION_SECRET
   if (!secret) {

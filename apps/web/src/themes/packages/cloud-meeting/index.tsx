@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock3,
   Code2,
-  Keyboard,
   LayoutGrid,
   Maximize2,
   MessageSquare,
@@ -43,7 +42,7 @@ import { navigation, type Destination } from '../../../components/Icons'
 import { ThemeSwitcher } from '../../../components/ThemeSwitcher'
 import {
   CoachFeedback,
-  MicShortcutTip,
+  LiveDialogs,
   PhaseGuide,
   ExpressionCheck,
   Timer,
@@ -530,15 +529,14 @@ function MeetingRoom(props: ThemeLiveProps) {
     phase,
     closing,
     asking,
-    forceEnd,
+    openEndModal,
     isRandom, confirmLabel,
     submit,
-    leave,
+    requestLeave,
     revise,
     dictate,
     captureAnswer,
     discardRevision,
-    micTipVisible, dismissMicTip,
     micLabel,
     micStatus,
     progress,
@@ -566,7 +564,12 @@ function MeetingRoom(props: ThemeLiveProps) {
     prevPending.current = Boolean(pending)
   }, [coach, pending, setPane])
   const [captionsOn, setCaptionsOn] = useState<boolean>(true)
-  const [quickInputOpen, setQuickInputOpen] = useState<boolean>(false)
+  useEffect(() => {
+    if (recording && !immersive) {
+      setPane('chat')
+      setSidebarOpen(true)
+    }
+  }, [recording, immersive, setPane])
   const [activePopover, setActivePopover] = useState<'info' | 'members' | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const roomRef = useRef<HTMLElement>(null)
@@ -603,16 +606,10 @@ function MeetingRoom(props: ThemeLiveProps) {
   if (!current || session.status !== 'in_progress') return null
 
   const interviewerActive = audio.speaking || Boolean(busy) || generating
-  const showQuickComposer = !immersive && !closing && !sidebarOpen && quickInputOpen
-
-  const quickSend = !immersive && !sidebarOpen && !quickInputOpen && dirty && !closing
+  const quickSend = !immersive && !sidebarOpen && dirty && !closing
   const randomNext = isRandom && <button type="button" className="btn btn-primary" disabled={locked || Boolean(pending && dirty)}
     onClick={() => void submit('next-random')}>随机下一道</button>
   const stageAction = quickSend || (isRandom && !sidebarOpen)
-
-  function handleExit() {
-    leave()
-  }
 
   function handleToggleFullscreen() {
     const node = roomRef.current
@@ -624,35 +621,25 @@ function MeetingRoom(props: ThemeLiveProps) {
     }
   }
 
+  const voiceLabel = immersive && audio.mic === 'listening' ? '说完提交'
+    : recording ? micLabel : immersive ? '语音回答' : '麦克风'
+
   function handleMicClick() {
     if (!settings.asr.enabled) {
-      setError('语音识别未开启，请在系统设置中启用，或点击底部「文字输入」作答。')
+      setError(immersive ? '请在系统设置中启用语音识别。' : '语音识别未开启，可点击「聊天」输入回答。')
       return
     }
-    if (coach && !recording) setSidebarOpen(true)
-    if (immersive) {
-      captureAnswer()
-    } else {
-      dictate()
-      if (!coach && !sidebarOpen) setQuickInputOpen(true)
-    }
+    if (immersive) captureAnswer()
+    else dictate()
   }
 
-  function handleTextButton() {
-    if (immersive) {
-      setCaptionsOn((on) => !on)
-      return
-    }
-    if (sidebarOpen) {
-      if (coach) setPane('chat')
+  function togglePane(target: 'chat' | 'coach') {
+    const opening = !sidebarOpen || pane !== target
+    setSidebarOpen(opening)
+    setPane(target)
+    if (opening && target === 'chat' && !immersive && !recording) {
       window.requestAnimationFrame(() => input.current?.focus())
-      return
     }
-    setQuickInputOpen((open) => {
-      const next = !open
-      if (next) window.requestAnimationFrame(() => input.current?.focus())
-      return next
-    })
   }
 
   function handleRevise() {
@@ -719,12 +706,12 @@ function MeetingRoom(props: ThemeLiveProps) {
           {settings.asr.enabled && (
             <button
               type="button"
-              className={`btn btn-sm ${recording ? 'btn-danger-outline' : 'btn-ghost'}`}
+              className={`btn btn-sm ${recording ? 'is-live' : 'btn-ghost'}`}
               disabled={micDisabled}
-              onClick={dictate}
+              onClick={handleMicClick}
             >
               {recording ? <Square size={13} /> : <Mic size={13} />}
-              {recording ? micLabel : '语音'}
+              {voiceLabel}
             </button>
           )}
           {coach && (
@@ -758,14 +745,14 @@ function MeetingRoom(props: ThemeLiveProps) {
       className="cm-room"
       aria-label={coach ? '实时指导视频会议室' : '完整模拟视频会议室'}
     >
-      {/* Top classic meeting chrome */}
+      <LiveDialogs c={c} stopCamera={stopCamera} />
       <header className="cm-room-top">
         <div className="cm-room-top-left">
           <button
             type="button"
             className="cm-top-btn"
             disabled={Boolean(busy)}
-            onClick={handleExit}
+            onClick={requestLeave}
             title="返回工作台"
             aria-label="返回工作台"
           >
@@ -994,7 +981,7 @@ function MeetingRoom(props: ThemeLiveProps) {
             </div>
 
             {/* Candidate Tile (Right in grid, PiP in speaker) */}
-            <div className={`cm-tile cm-tile-self ${recording ? 'is-speaking' : ''}`}>
+            <div className={`cm-tile cm-tile-self ${cameraOn ? 'has-video' : ''} ${recording ? 'is-speaking' : ''}`}>
               {cameraOn ? (
                 <video
                   ref={videoRef}
@@ -1122,29 +1109,11 @@ function MeetingRoom(props: ThemeLiveProps) {
               )}
             </div>
           )}
-
-          {/* Inline compact text composer when sidebar is collapsed */}
-          {showQuickComposer && (
-            <div className="cm-inline-composer">
-              <div className="cm-inline-head">
-                <span>文字回答</span>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label="收起文字输入框"
-                  onClick={() => setQuickInputOpen(false)}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-              {composerForm}
-            </div>
-          )}
         </div>
 
         {/* Collapsible Right Drawer */}
         {sidebarOpen && (
-          <aside className="cm-side-panel" aria-label={coach ? '实时指导与聊天记录' : '聊天与逐字稿'}>
+          <aside className="cm-side-panel" aria-label={coach ? '实时指导与聊天记录' : '聊天与输入'}>
             <div className="cm-side-head">
               {coach ? (
                 <div className="segmented cm-side-tabs" role="tablist" aria-label="侧栏视图">
@@ -1173,7 +1142,7 @@ function MeetingRoom(props: ThemeLiveProps) {
               ) : (
                 <strong>
                   <MessageSquare size={15} />
-                  聊天与逐字稿
+                  聊天与输入
                 </strong>
               )}
               <button
@@ -1224,7 +1193,7 @@ function MeetingRoom(props: ThemeLiveProps) {
                       <Pencil size={14} />
                       {immersive ? '重新语音作答本轮' : '修改本轮回答并重测'}
                     </button>
-                    {isRandom ? <>{randomNext}<button className="btn" disabled={locked} onClick={() => void submit('finish')}>结束并查看报告</button></> : (
+                    {isRandom ? <>{randomNext}<button className="btn" disabled={locked} onClick={openEndModal}>结束会议</button></> : (
                       <button className="btn btn-primary" disabled={locked || dirty} onClick={() => void submit('confirm-round')}>
                         {busy ? status : confirmLabel}<ArrowRight size={14} />
                       </button>
@@ -1274,7 +1243,7 @@ function MeetingRoom(props: ThemeLiveProps) {
                 <div className="cm-side-composer">
                   {immersive ? (
                     <div className="cm-immersive-note">
-                      纯语音沉浸模式：点击底部「麦克风」语音作答，说完后自动提交。
+                      点击底部「语音回答」开始录音，再点「说完提交」。
                     </div>
                   ) : (
                     composerForm
@@ -1288,7 +1257,6 @@ function MeetingRoom(props: ThemeLiveProps) {
 
       {/* Bottom Classic Video Meeting Control Bar */}
       <footer className="cm-room-bar" aria-label="会议控制栏">
-        {micTipVisible && settings.asr.enabled && !closing && <MicShortcutTip dismiss={dismissMicTip} />}
         <div className="cm-bar-left">
           <span className="cm-bar-stage">{progress}</span>
         </div>
@@ -1305,20 +1273,10 @@ function MeetingRoom(props: ThemeLiveProps) {
               (immersive && audio.mic === 'processing')
             }
             onClick={handleMicClick}
-            title={settings.asr.enabled ? micLabel : '语音识别未开启'}
+            title={settings.asr.enabled ? voiceLabel : '语音识别未开启'}
           >
             {recording ? <Square size={20} /> : settings.asr.enabled ? <Mic size={20} /> : <MicOff size={20} />}
-            <span>
-              {audio.mic === 'listening'
-                ? immersive
-                  ? '说完提交'
-                  : '停止录音'
-                : audio.mic === 'processing'
-                  ? '识别中'
-                  : immersive
-                    ? '语音回答'
-                    : '麦克风'}
-            </span>
+            <span>{voiceLabel}</span>
           </button>
 
           <button
@@ -1331,18 +1289,18 @@ function MeetingRoom(props: ThemeLiveProps) {
             <span>{cameraOn ? '停止视频' : '开启视频'}</span>
           </button>
 
-          {!immersive && !closing && (
-            <button
-              type="button"
-              className={`cm-ctrl-btn ${showQuickComposer ? 'is-on' : ''}`}
-              disabled={locked}
-              onClick={handleTextButton}
-              title="打开或收起文字输入框"
-            >
-              <Keyboard size={20} />
-              <span>文字输入</span>
-            </button>
-          )}
+          <button type="button" className={`cm-ctrl-btn ${sidebarOpen && pane === 'chat' ? 'is-on' : ''}`}
+            aria-expanded={sidebarOpen && pane === 'chat'} onClick={() => togglePane('chat')}
+            title={immersive ? '聊天记录' : '聊天与文字输入'}>
+            <MessageSquare size={20} /><span>聊天</span>
+          </button>
+          {coach && <button type="button" className={`cm-ctrl-btn ${sidebarOpen && pane === 'coach' ? 'is-on' : ''}`}
+            aria-expanded={sidebarOpen && pane === 'coach'} onClick={() => togglePane('coach')}>
+            <Sparkles size={20} /><span>AI 教练</span>
+            {effectiveAnalysis && (!sidebarOpen || pane !== 'coach') && (
+              <i className="cm-ctrl-badge">{effectiveAnalysis.totalScore}</i>
+            )}
+          </button>}
 
           <button
             type="button"
@@ -1363,24 +1321,6 @@ function MeetingRoom(props: ThemeLiveProps) {
           >
             <Users size={20} />
             <span>成员(2)</span>
-          </button>
-
-          <button
-            type="button"
-            className={`cm-ctrl-btn ${sidebarOpen ? 'is-on' : ''}`}
-            onClick={() => {
-              setSidebarOpen((open) => {
-                const next = !open
-                if (next) setQuickInputOpen(false)
-                return next
-              })
-            }}
-          >
-            {coach ? <Sparkles size={20} /> : <MessageSquare size={20} />}
-            <span>{coach ? 'AI 教练' : '聊天'}</span>
-            {coach && effectiveAnalysis && !sidebarOpen && (
-              <i className="cm-ctrl-badge">{effectiveAnalysis.totalScore}</i>
-            )}
           </button>
 
           {settings.tts.enabled && !pending && (
@@ -1404,14 +1344,13 @@ function MeetingRoom(props: ThemeLiveProps) {
               if (closing) {
                 stopCamera()
                 void submit('finish')
-              } else handleExit()
+              } else requestLeave()
             }}>
             <PhoneOff size={15} />
             <span>{closing ? '查看报告' : '离开会议'}</span>
           </button>
           <button type="button" className="cm-force-end-btn" disabled={Boolean(busy)}
-            title="强制结束会议" aria-label="强制结束会议"
-            onClick={() => { if (forceEnd()) stopCamera() }}>
+            title="结束会议" aria-label="结束会议" onClick={openEndModal}>
             <Power size={16} />
           </button>
         </div>

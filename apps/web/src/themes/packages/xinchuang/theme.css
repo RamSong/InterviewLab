@@ -114,3 +114,6 @@
 @media print {
   .xc-desktop, .xc-frameset, .xc-workspace { display: block; }
 }
+
+:root[data-theme="xinchuang"] .app-modal-head { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+:root[data-theme="xinchuang"] .app-modal-head h2 { padding-left: 10px; border-left: 3px solid var(--ink-primary); }

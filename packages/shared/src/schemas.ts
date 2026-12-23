@@ -14,7 +14,7 @@ const speechProfile = {...profile,...credentials,provider:z.enum(['tencent','ali
 export const LlmProfileInputSchema=z.object({...profile,kind:z.literal('llm'),vendor:z.enum(['huawei','aliyun','openai','local','custom']).default('openai'),baseUrl,model,api:z.enum(['chat','responses']).default('chat')})
 export const DecisionProfileInputSchema=z.object({...profile,kind:z.literal('decision'),provider:decisionProvider.default('ant'),baseUrl,model,auth:auth.default('bearer'),timeoutMs:z.int().min(500).max(15000).default(4000)})
 export const AsrProfileInputSchema=z.object({...speechProfile,kind:z.literal('asr'),wsUrl:str.max(1024).default(''),transport:z.enum(['realtime','sentence']).default('realtime'),engineType:z.enum(['16k_zh','16k_en','16k_zh_large']).default('16k_zh')})
-export const TtsProfileInputSchema=z.object({...speechProfile,kind:z.literal('tts'),voice:field,voiceType:z.int().positive().max(2147483647).default(501004),sampleRate:z.literal([8000,16000,22050,24000]).default(24000),codec:z.enum(['wav','mp3']).default('mp3')})
+export const TtsProfileInputSchema=z.object({...speechProfile,kind:z.literal('tts'),voice:field,voiceType:z.int().positive().max(2147483647).default(501006),sampleRate:z.literal([8000,16000,22050,24000]).default(24000),codec:z.enum(['wav','mp3']).default('mp3')})
 export const ProviderProfileInputSchema=z.discriminatedUnion('kind',[LlmProfileInputSchema,DecisionProfileInputSchema,AsrProfileInputSchema,TtsProfileInputSchema])
 export const ActivateProviderSchema=z.object({kind:ProviderKindSchema,id})
 export type ProviderProfileInput=z.infer<typeof ProviderProfileInputSchema>
@@ -28,7 +28,7 @@ export const RuntimeSettingsSchema=z.object({
  llm:z.object({useCustom:flag,baseUrl:str.max(1024).default(''),apiKey:key,model:field,api:z.enum(['chat','responses']).default('chat'),systemPromptExtra:str.max(3000).default(''),timeoutSec:z.int().min(1).max(600).default(45),reasoningEffort:z.enum(['','none','low','medium','high']).default(''),maxOutputTokens:z.int().min(0).max(131072).default(0),maxTokensField:z.enum(['max_tokens','max_completion_tokens']).default('max_tokens')}).prefault({}),
  tencent:z.object({...credentials,useCustom:flag,region:str.regex(/^[a-z0-9-]{1,40}$/).default('ap-beijing')}).prefault({}),
  asr:z.object({...speech,mode:z.enum(['realtime_ws','sentence','browser']).default('realtime_ws'),engineType:z.enum(['16k_zh','16k_en','16k_zh_large']).default('16k_zh'),vadSilenceMs:z.int().min(250).max(2500).default(650),hotwordId:field,hotwordList:str.max(2048).default(''),customizationId:field,replaceTextId:field}).prefault({}),
- tts:z.object({...speech,mode:z.enum(['tencent','browser']).default('tencent'),browserVoice:field,autoPlay:on,autoInterrupt:on,voiceType:z.int().positive().max(2147483647).default(501004),speed:z.number().min(-2).max(6).default(0),volume:z.number().min(-10).max(10).default(0),sampleRate:z.literal([8000,16000,24000]).default(24000),codec:z.enum(['wav','mp3']).default('mp3')}).prefault({})
+ tts:z.object({...speech,mode:z.enum(['tencent','browser']).default('tencent'),browserVoice:field,autoPlay:on,autoInterrupt:on,voiceType:z.int().positive().max(2147483647).default(501006),speed:z.number().min(-2).max(6).default(0),volume:z.number().min(-10).max(10).default(0),sampleRate:z.literal([8000,16000,24000]).default(24000),codec:z.enum(['wav','mp3']).default('mp3')}).prefault({})
 })
 export type RuntimeSettings=z.infer<typeof RuntimeSettingsSchema>
 export type PublicSettingsView=RuntimeSettings & {
