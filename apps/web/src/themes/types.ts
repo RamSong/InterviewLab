@@ -10,8 +10,9 @@ import type {
 import type { Destination } from '../components/Icons'
 import type { PracticeId } from '../pages/Training'
 
-export type ThemeId = 'studio-light' | 'obsidian-dark' | 'editorial-paper' | 'xinchuang-gov' | 'xinchuang-ent' | 'multi-accent'
-export type ThemeLayoutKind = 'sidebar' | 'topnav' | 'masthead' | 'frameset' | 'portal'
+export type ThemeId = 'cloud-meeting' | 'studio-light' | 'xinchuang'
+export type ThemeAccent = 'neutral' | 'multi'
+export type ThemeLayoutKind = 'meeting' | 'sidebar' | 'intranet'
 export type PageId = Destination | 'report' | 'live'
 export type ThemeManifest = {
   id: ThemeId
@@ -43,6 +44,25 @@ export type ThemeSetupProps = {
   busy: boolean
 }
 
+export type ThemeLiveProps = {
+  session: InterviewSessionDto
+  meta: Meta
+  settings: PublicSettingsView
+  candidateName?: string
+  onChange: (session: InterviewSessionDto) => void
+  onExit: () => void
+  onForceEnd?: () => void
+}
+
+export type ThemeReportProps = {
+  page: 'records' | 'growth' | 'report'
+  reportId: string
+  meta: Meta
+  dashboard?: Dashboard | null
+  onReport: (id: string) => void
+  onPractice: (positionId: string, questionId: string) => void
+}
+
 export type ThemeRuntimeContext = Pick<ThemeHomeProps, 'meta' | 'profile' | 'dashboard' | 'session'> & {
   page: PageId
   title: string
@@ -71,5 +91,7 @@ export type ThemePackage = {
   pages?: {
     Home?: (props: ThemeHomeProps) => ReactNode
     Setup?: (props: ThemeSetupProps) => ReactNode
+    Live?: (props: ThemeLiveProps) => ReactNode
+    Report?: (props: ThemeReportProps) => ReactNode
   }
 }

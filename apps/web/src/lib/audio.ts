@@ -167,6 +167,19 @@ function openSocket(socket: WebSocket): Promise<void> {
   })
 }
 
+export async function requestMicPermission(): Promise<{ granted: boolean; error?: string }> {
+  if (!navigator.mediaDevices?.getUserMedia) return { granted: false, error: '当前浏览器无法访问麦克风，请使用 HTTPS 或本机地址。' }
+  try {
+    const deviceId = audioDevice('audioinput')
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { deviceId: { ideal: deviceId } } : true })
+    stream.getTracks().forEach(track => track.stop())
+    return { granted: true }
+  } catch (error) {
+    const missing = error instanceof DOMException && error.name === 'NotFoundError'
+    return { granted: false, error: missing ? '找不到麦克风，请检查输入设备。' : '无法开启麦克风，请检查浏览器权限后重试。' }
+  }
+}
+
 export async function record(
   settings: PublicSettingsView,
   onText: TextHandler,

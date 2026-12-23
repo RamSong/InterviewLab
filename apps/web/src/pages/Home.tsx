@@ -1,4 +1,5 @@
-import { ArrowRight, ChevronRight, History, Target } from 'lucide-react'
+import { YouthAvatar } from '../components/Avatars'
+import { ArrowRight, ChevronRight, FilePenLine, History, Target } from 'lucide-react'
 import { useHomeModel } from '../themes/headless'
 import type { ThemeHomeProps } from '../themes/types'
 import { navigation } from '../components/Icons'
@@ -17,7 +18,8 @@ export function Home({
   return (
     <div className="page-container">
       <div className="profile-strip">
-        <div>
+        <YouthAvatar className="home-avatar" />
+        <div style={{ flex: '1 1 200px' }}>
           <h1 className="page-h1">准备好下一场面试了吗，{profile.name}？</h1>
           <p className="home-caption">{bio || '选择面试模式开始训练，下方汇总全部岗位的练习记录。'}</p>
         </div>
@@ -52,6 +54,10 @@ export function Home({
             </button>
           )
         })}
+        <button className="mode-entry-card" onClick={() => navigate('profile')}>
+          <span className="mode-entry-head"><span className="mode-entry-head-left"><FilePenLine className="icon" />修改个人简历</span><ArrowRight className="icon" /></span>
+          <span className="mode-entry-sub">完善教育背景、技术栈和项目经历，面试时可直接使用。</span>
+        </button>
       </div>
       {dashboard && (
         <>

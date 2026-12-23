@@ -60,7 +60,7 @@ export class Settings {
   private write(prefs: RuntimeSettings) {
     this.store.db
       .prepare('INSERT OR REPLACE INTO user_settings VALUES(?,?)')
-      .run(this.owner, this.encrypt(prefs))
+      .run(this.owner, this.encrypt({ ...prefs, _v: 2 }))
   }
   private put(p: ProviderProfileInput, id: string) {
     this.store.db
@@ -80,6 +80,11 @@ export class Settings {
     const prefs = RuntimeSettingsSchema.parse(
       raw ?? { asr: this.env.asr, tts: this.env.tts, tencent: { region: this.env.tencent.region } },
     )
+    // Older rows stored the previous false default even when only editing another field.
+    if (raw && typeof raw === 'object' && !('_v' in raw)) {
+      prefs.tts.autoPlay = true
+      if ('activeProviders' in raw) this.write(prefs)
+    }
     // Upgrade pre-profile rows once, preserving personal credentials separately from the defaults.
     if (raw && typeof raw === 'object' && !('activeProviders' in raw))
       this.store.transaction(() => {

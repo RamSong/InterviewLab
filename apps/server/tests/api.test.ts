@@ -37,6 +37,8 @@ test('settings and profile survive restart, authenticated cookie boundaries, no 
  let app=await buildApp(load());t.after(async()=>{await app.close();rmSync(dir,{recursive:true,force:true})})
  const a=client(app);await a.call('/profile',{name:'小林'},200,'PUT')
  const s=await a.call('/settings');assert.ok(!JSON.stringify(s).includes('server-only'))
+ assert.equal(s.tts.autoPlay, true)
+ s.tts.autoPlay = false
  Object.assign(s.llm,{useCustom:true,baseUrl:'https://model.example/v1',apiKey:'private-test-value',model:'personal'})
  const saved=await a.call('/settings',s,200,'PUT');assert.equal(saved.llm.apiKey,MASK)
  saved.llm.model='edited';await a.call('/settings',saved,200,'PUT')
@@ -44,6 +46,7 @@ test('settings and profile survive restart, authenticated cookie boundaries, no 
  saved.llm.apiKey='';saved.llm.baseUrl='http://127.0.0.1:3000';await a.call('/settings',saved,400,'PUT')
  await app.close();assert.ok(!readFileSync(load().db).includes('private-test-value'));app=await buildApp(load())
  const b=client(app,a.cookie());assert.equal((await b.call('/profile')).name,'小林');assert.equal((await b.call('/settings')).llm.model,'edited')
+ assert.equal((await b.call('/settings')).tts.autoPlay, false)
  const other=client(app,a.cookie()+'tamper');assert.equal((await other.call('/settings')).llm.apiKey,'');assert.notEqual((await other.call('/profile')).name,'小林')
  assert.equal((await b.call('/settings/reset',{})).llm.useCustom,false)
 })

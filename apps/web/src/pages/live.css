@@ -256,3 +256,35 @@
 }
 @keyframes coach-pulse { to { opacity: .4; } }
 @keyframes coach-arrive { from { opacity: .3; transform: translateY(4px); } }
+
+.mic-tip-anchor { position: relative; }
+.mic-shortcut-tip {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(calc(100% - 12px), calc(100vw - 32px));
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: rgba(20, 25, 34, .92);
+  color: white;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0,0,0,.18);
+}
+.mic-shortcut-tip::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 5px);
+  top: 100%;
+  border: 5px solid transparent;
+  border-top-color: rgba(20,25,34,.92);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mic-shortcut-tip { animation: mic-tip-enter .16s ease-out; }
+}
+@keyframes mic-tip-enter { from { opacity: 0; transform: translate(-50%, 4px); } }

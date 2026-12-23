@@ -1,93 +1,114 @@
-import type { PageId, ThemeId, ThemeManifest, ThemePackage } from './types'
+import type { PageId, ThemeAccent, ThemeId, ThemeManifest, ThemePackage } from './types'
 import type { PracticeId } from '../pages/Training'
 
 export const THEME_STORAGE_KEY = 'interviewlab.theme'
+export const ACCENT_STORAGE_KEY = 'interviewlab.studioAccent'
 export const RELOAD_NAV_KEY = 'interviewlab.reload_nav'
 export const DEFAULT_THEME_ID: ThemeId = 'studio-light'
 
 // Each literal import is a separate Vite entry. Never eagerly import package CSS here.
 export const THEMES: readonly ThemeManifest[] = [
   {
+    id: 'cloud-meeting',
+    name: '云会议室',
+    tagline: '视频面试间 · 拟真双画面会控',
+    scheme: 'light',
+    layout: 'meeting',
+    preview: { chrome: '#f2f4f7', canvas: '#ffffff', card: '#0066ff', accent: '#0066ff', radius: 4 },
+    load: () => import('./packages/cloud-meeting'),
+  },
+  {
     id: 'studio-light',
     name: '极简工作台',
-    tagline: '左侧导航 · 单栏专注视图',
+    tagline: '清爽专注 · 支持多强调色开关',
     scheme: 'light',
     layout: 'sidebar',
-    preview: { chrome: '#e4e7eb', canvas: '#fff', card: '#f2f3f5', accent: '#20242b', radius: 3 },
+    preview: { chrome: '#e4e7eb', canvas: '#ffffff', card: '#f2f3f5', accent: '#20242b', radius: 3 },
     load: () => import('./packages/studio-light'),
   },
   {
-    id: 'obsidian-dark',
-    name: '暗夜指挥舱',
-    tagline: '顶栏中枢 · Bento 矩阵看板',
-    scheme: 'dark',
-    layout: 'topnav',
-    preview: { chrome: '#334158', canvas: '#090b10', card: '#20293a', accent: '#dce5f2', radius: 3 },
-    load: () => import('./packages/obsidian-dark'),
-  },
-  {
-    id: 'editorial-paper',
-    name: '暖纸书卷',
-    tagline: '报刊双栏 · 书卷档案手札',
-    scheme: 'light',
-    layout: 'masthead',
-    preview: { chrome: '#b9ac95', canvas: '#f6f1e7', card: '#fffdf9', accent: '#453727', radius: 1 },
-    load: () => import('./packages/editorial-paper'),
-  },
-  {
-    id: 'xinchuang-gov',
-    name: '政务信创',
-    tagline: '政务红顶栏 · 厂字形工作台',
-    scheme: 'light',
-    layout: 'frameset',
-    preview: { chrome: '#9e1c28', canvas: '#f0f2f5', card: '#ffffff', accent: '#9e1c28', radius: 2 },
-    load: () => import('./packages/xinchuang-gov'),
-  },
-  {
-    id: 'xinchuang-ent',
+    id: 'xinchuang',
     name: '政企信创',
-    tagline: '政企蓝双栏 · 传统门户布局',
+    tagline: '政务蓝导航 · 分区测评工作台',
     scheme: 'light',
-    layout: 'portal',
-    preview: { chrome: '#164c8c', canvas: '#edf1f7', card: '#ffffff', accent: '#164c8c', radius: 1 },
-    load: () => import('./packages/xinchuang-ent'),
-  },
-  {
-    id: 'multi-accent',
-    name: '多强调色',
-    tagline: '暖白底色 · 蓝黄双强调色',
-    scheme: 'light',
-    layout: 'sidebar',
-    preview: { chrome: '#f6e8c6', canvas: '#fffdf7', card: '#eff6ff', accent: '#2563eb', radius: 5 },
-    load: () => import('./packages/multi-accent'),
+    layout: 'intranet',
+    preview: { chrome: '#1352a0', canvas: '#f2f4f8', card: '#ffffff', accent: '#165dff', radius: 3 },
+    load: () => import('./packages/xinchuang'),
   },
 ]
 
 export function resolveThemeId(raw?: string | null): ThemeId {
-  if (raw === 'dark') return 'obsidian-dark'
+  if (raw === 'xinchuang-gov' || raw === 'xinchuang-ent') return 'xinchuang'
+  if (
+    raw === 'multi-accent' ||
+    raw === 'light' ||
+    raw === 'dark' ||
+    raw === 'obsidian-dark' ||
+    raw === 'editorial-paper'
+  )
+    return 'studio-light'
   return THEMES.find((theme) => theme.id === raw)?.id ?? DEFAULT_THEME_ID
 }
 
+export function resolveAccent(raw?: string | null): ThemeAccent {
+  return raw === 'multi' ? 'multi' : 'neutral'
+}
+
 let currentThemeId: ThemeId = DEFAULT_THEME_ID
+let currentAccent: ThemeAccent = 'neutral'
+const accentListeners = new Set<(accent: ThemeAccent) => void>()
+
 export const getThemeId = () => currentThemeId
+export const getThemeAccent = () => currentAccent
 export const getThemeMeta = (id = currentThemeId) => THEMES.find((theme) => theme.id === id) ?? THEMES[0]
 
-function applyRoot(id: ThemeId) {
+export function subscribeThemeAccent(listener: (accent: ThemeAccent) => void) {
+  accentListeners.add(listener)
+  return () => {
+    accentListeners.delete(listener)
+  }
+}
+
+function applyRoot(id: ThemeId, accent: ThemeAccent = currentAccent) {
   const { dataset } = document.documentElement
   dataset.theme = id
   dataset.scheme = getThemeMeta(id).scheme
+  if (id === 'studio-light' && accent === 'multi') dataset.accent = 'multi'
+  else delete dataset.accent
+}
+
+export function setThemeAccent(next: ThemeAccent) {
+  currentAccent = resolveAccent(next)
+  try {
+    localStorage.setItem(ACCENT_STORAGE_KEY, currentAccent)
+  } catch {
+    /* Storage unavailable; apply in current tab only. */
+  }
+  applyRoot(currentThemeId, currentAccent)
+  for (const listener of accentListeners) listener(currentAccent)
+  return currentAccent
 }
 
 function initTheme() {
   let raw = document.documentElement.dataset.theme
+  let rawAccent = document.documentElement.dataset.accent
   try {
-    raw ??= localStorage.getItem(THEME_STORAGE_KEY) ?? undefined
-    if (raw && resolveThemeId(raw) !== raw) localStorage.setItem(THEME_STORAGE_KEY, resolveThemeId(raw))
+    const saved = localStorage.getItem(THEME_STORAGE_KEY)
+    raw ??= saved ?? undefined
+    if (saved === 'multi-accent') {
+      rawAccent = 'multi'
+      localStorage.setItem(ACCENT_STORAGE_KEY, 'multi')
+    } else {
+      rawAccent ??= localStorage.getItem(ACCENT_STORAGE_KEY) ?? localStorage.getItem('interviewlab.accent') ?? undefined
+    }
+    const resolved = resolveThemeId(saved ?? raw)
+    if (saved && resolved !== saved) localStorage.setItem(THEME_STORAGE_KEY, resolved)
   } catch {
     /* The HTML bootstrap also works without persistent storage. */
   }
   currentThemeId = resolveThemeId(raw)
-  applyRoot(currentThemeId)
+  currentAccent = resolveAccent(rawAccent)
+  applyRoot(currentThemeId, currentAccent)
 }
 
 export async function loadActiveTheme(): Promise<ThemePackage> {

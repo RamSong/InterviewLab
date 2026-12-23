@@ -5,31 +5,49 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <script>
     (() => {
-      const schemes = {
-        'studio-light': 'light', 'obsidian-dark': 'dark', 'editorial-paper': 'light',
-        'xinchuang-gov': 'light', 'xinchuang-ent': 'light', 'multi-accent': 'light'
+      const schemes = { 'cloud-meeting': 'light', 'studio-light': 'light', xinchuang: 'light' }
+      const legacy = {
+        'xinchuang-gov': 'xinchuang',
+        'xinchuang-ent': 'xinchuang',
+        'multi-accent': 'studio-light',
+        'obsidian-dark': 'studio-light',
+        'editorial-paper': 'studio-light',
+        dark: 'studio-light',
+        light: 'studio-light',
       }
       const key = 'interviewlab.theme'
+      const accentKey = 'interviewlab.studioAccent'
       let id = 'studio-light'
+      let accent = 'neutral'
       try {
         const saved = localStorage.getItem(key)
-        if (Object.hasOwn(schemes, saved)) id = saved
-        else if (saved === 'dark') id = 'obsidian-dark'
+        if (saved && Object.hasOwn(schemes, saved)) id = saved
+        else if (saved && Object.hasOwn(legacy, saved)) id = legacy[saved]
+        if (saved === 'multi-accent') {
+          accent = 'multi'
+          localStorage.setItem(accentKey, 'multi')
+        } else if (
+          localStorage.getItem(accentKey) === 'multi' ||
+          localStorage.getItem('interviewlab.accent') === 'multi'
+        ) {
+          accent = 'multi'
+        }
         if (saved !== null && saved !== id) localStorage.setItem(key, id)
       } catch { /* Use the available theme even if storage is restricted. */ }
       const root = document.documentElement
       root.dataset.theme = id
       root.dataset.scheme = schemes[id]
+      if (id === 'studio-light' && accent === 'multi') root.dataset.accent = 'multi'
+      else delete root.dataset.accent
     })()
   </script>
   <style>
+    html[data-theme="cloud-meeting"] { background: #ffffff; color: #1d2129 }
     html[data-theme="studio-light"] { background: #fff; color: #09090b }
-    html[data-theme="obsidian-dark"] { background: #090b10; color: #f1f5f9; color-scheme: dark }
-    html[data-theme="editorial-paper"] { background: #f6f1e7; color: #221d17 }
-    html[data-theme="xinchuang-gov"] { background: #f0f2f5; color: #1f2329 }
-    html[data-theme="xinchuang-ent"] { background: #edf1f7; color: #172b4d }
-    html[data-theme="multi-accent"] { background: #fffdf7; color: #14213d }
+    html[data-theme="studio-light"][data-accent="multi"] { background: #fffdf7; color: #14213d }
+    html[data-theme="xinchuang"] { background: #f2f4f8; color: #1b2d45 }
   </style>
   <title>InterviewLab · 面试工作台</title>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>

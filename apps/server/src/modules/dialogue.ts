@@ -327,5 +327,10 @@ export function pickGenerativeFallback(state: State, pool: Question[], focusTopi
       (q.phase === phase ? 4 : 0)
     )
   }
-  return eligible.map((q) => ({ q, score: rank(q) })).sort((a, b) => b.score - a.score)[0]?.q
+  let candidates = eligible
+  if (state.config.practice === 'project') {
+    candidates = eligible.filter(q => q.category === 'project' || q.isProjectQuestion || q.type === '项目深挖题')
+    if (!candidates.length && state.turns.length < 4) candidates = eligible.filter(q => q.category === 'scenario')
+  }
+  return candidates.map((q) => ({ q, score: rank(q) })).sort((a, b) => b.score - a.score)[0]?.q
 }

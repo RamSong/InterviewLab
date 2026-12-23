@@ -2,39 +2,32 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowUpRight, BookOpen, ChevronRight, Download, History, Printer, Search, Target, TrendingUp } from 'lucide-react'
 import {
   dimensionNames, type Citation, type Dimensions, type Meta, type Progress, type ReportDto,
-  type ReportSummary, type Turn, type Dashboard, type WeakTopic
+  type ReportSummary, type Turn, type WeakTopic
 } from '@interviewlab/shared'
 import { Dropdown } from '../components/Dropdown'
 import { api } from '../lib/api'
 import { dimensionKeys, GrowthChart, RadarChart, ScoreRing } from '../lib/charts'
 import './reports.css'
 
-type ReportsProps = {
-  page: 'records' | 'growth' | 'report'
-  reportId: string
-  meta: Meta
-  dashboard?: Dashboard | null
-  onReport: (id: string) => void
-  onPractice: (positionId: string, questionId: string) => void
-}
-type Practice = ReportsProps['onPractice']
-const sourceNames = {decision: '智能决策模型', llm: '大语言模型', rubric: '评分规则'}
-const modeNames = {coaching: '实时指导', simulation: '完整模拟'}
-const localDate = new Intl.DateTimeFormat('zh-CN', {dateStyle: 'medium', timeStyle: 'short', hour12: false})
+import type { ThemeReportProps } from '../themes/types'
+type Practice = ThemeReportProps['onPractice']
+export const sourceNames = {decision: '智能决策模型', llm: '大语言模型', rubric: '评分规则'}
+export const modeNames = {coaching: '实时指导', simulation: '完整模拟'}
+export const reportDateFormat = new Intl.DateTimeFormat('zh-CN', {dateStyle: 'medium', timeStyle: 'short', hour12: false})
 
-function sessionInfo(report: ReportSummary) {
+export function sessionInfo(report: ReportSummary) {
   const {config, durationSec, turnCount} = report
   const duration = durationSec < 60 ? `${durationSec} 秒` : `${Math.floor(durationSec / 60)} 分 ${durationSec % 60} 秒`
   return `${modeNames[config.mode]} · ${turnCount} 轮 · ${duration}`
 }
 
-function scenario(report: ReportSummary, meta: Meta) {
+export function scenario(report: ReportSummary, meta: Meta) {
   const {candidateId, companyId, interviewerId, strategyId} = report.config
   return [meta.candidates.find(c => c.id === candidateId)?.name, meta.companies.find(c => c.id === companyId)?.name,
     meta.interviewers[interviewerId]?.name, meta.strategies.find(s => s.id === strategyId)?.name].filter(Boolean).join(' · ')
 }
 
-function Load<T>({path, children}: {path: string; children: (data: T) => ReactNode}) {
+export function ReportLoader<T>({path, children}: {path: string; children: (data: T) => ReactNode}) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -53,18 +46,18 @@ function Load<T>({path, children}: {path: string; children: (data: T) => ReactNo
   return data === undefined ? <div className="empty-state" role="status">正在加载…</div> : children(data)
 }
 
-export function Reports(props: ReportsProps) {
+export function Reports(props: ThemeReportProps) {
   const {page, reportId, meta, onPractice} = props
   return <div className="page-container reports">
     {page === 'records' && <Records {...props} />}
     {page === 'growth' && <Growth {...props} />}
-    {page === 'report' && (reportId ? <Load<ReportDto> key={reportId} path={`/reports/${encodeURIComponent(reportId)}`}>
+    {page === 'report' && (reportId ? <ReportLoader<ReportDto> key={reportId} path={`/reports/${encodeURIComponent(reportId)}`}>
       {report => <Detail report={report} meta={meta} onPractice={onPractice} />}
-    </Load> : <div className="empty-state">请从面试记录中选择一份评估报告。</div>)}
+    </ReportLoader> : <div className="empty-state">请从面试记录中选择一份评估报告。</div>)}
   </div>
 }
 
-function Records({meta, onReport}: ReportsProps) {
+function Records({meta, onReport}: ThemeReportProps) {
   const [query, setQuery] = useState('')
   const [positionId, setPositionId] = useState('')
   const search = query.trim().toLowerCase()
@@ -78,7 +71,7 @@ function Records({meta, onReport}: ReportsProps) {
       <Dropdown ariaLabel="筛选岗位" align="end" value={positionId} onChange={setPositionId}
         options={[{ id: '', name: '全部岗位' }, ...Object.values(meta.positions).map(p => ({ id: p.id, name: p.shortName }))]} />
     </div>
-    <Load<ReportSummary[]> path="/reports">{reports => {
+    <ReportLoader<ReportSummary[]> path="/reports">{reports => {
       if (!reports.length) return <div className="card empty-state reports-empty">
         <History /><strong>还没有面试记录</strong>完成一次模拟面试或实时指导后，报告会保存在这里。
       </div>
@@ -91,22 +84,22 @@ function Records({meta, onReport}: ReportsProps) {
       return <div className="flat-row-list">
         {rows.map(r => <button key={r.id} className="flat-row bordered" onClick={() => onReport(r.id)}>
           <span className="reports-stack">
-            <time className="reports-caption tabular" dateTime={r.date}>{localDate.format(new Date(r.date))}</time>
+            <time className="reports-caption tabular" dateTime={r.date}>{reportDateFormat.format(new Date(r.date))}</time>
             <strong>{r.positionName}</strong>
             <span className="reports-caption">{[sessionInfo(r), meta.interviewers[r.config.interviewerId]?.name].filter(Boolean).join(' · ')}</span>
           </span>
           <span className="reports-action"><strong className="reports-score tabular">{r.overallScore}</strong><ChevronRight className="icon" /></span>
         </button>)}
       </div>
-    }}</Load>
+    }}</ReportLoader>
   </>
 }
 
-function Growth({meta, dashboard, onPractice, onReport}: ReportsProps) {
+function Growth({meta, dashboard, onPractice, onReport}: ThemeReportProps) {
   const [selectedId, setSelectedId] = useState('')
   const target = selectedId || dashboard?.topPositionId
   const path = target ? `/progress?positionId=${encodeURIComponent(target)}` : '/progress'
-  return <Load<Progress> key={path} path={path}>{progress => {
+  return <ReportLoader<Progress> key={path} path={path}>{progress => {
     const {trend, count, competencies, weakTopics, dimensions, positionCounts, positionId} = progress
     const latest = trend.at(-1)
     const delta = latest ? latest.overallScore - trend[0].overallScore : 0
@@ -157,7 +150,7 @@ function Growth({meta, dashboard, onPractice, onReport}: ReportsProps) {
         </section>
       </div>}
     </>
-  }}</Load>
+  }}</ReportLoader>
 }
 
 function PracticeList({topics, onPractice}: {topics: WeakTopic[]; onPractice: Practice}) {
@@ -167,11 +160,11 @@ function PracticeList({topics, onPractice}: {topics: WeakTopic[]; onPractice: Pr
   </button>)}</div>
 }
 
-function dimensionsText(dimensions: Dimensions) {
+export function dimensionsText(dimensions: Dimensions) {
   return dimensionKeys.map(key => `${dimensionNames[key]} ${dimensions[key]}`).join(' · ')
 }
 
-function citationInfo(citation: Citation) {
+export function citationInfo(citation: Citation) {
   return [citation.source, citation.version].filter(Boolean).join(' · ')
 }
 
@@ -211,7 +204,7 @@ function Notes({items}: {items: string[]}) {
   return items.length ? <ul>{items.map((note, i) => <li key={i}>{note}</li>)}</ul> : <p className="reports-caption">暂无相关记录</p>
 }
 
-function practiceTopics(report: ReportDto): WeakTopic[] {
+export function practiceTopics(report: ReportDto): WeakTopic[] {
   if (report.config.practice === 'free') return []
   const byQuestion = new Map<string, WeakTopic>()
   for (const turn of report.turns) {
@@ -221,7 +214,7 @@ function practiceTopics(report: ReportDto): WeakTopic[] {
   return Array.from(byQuestion.values()).sort((a,b) => a.score - b.score).slice(0, 3)
 }
 
-const tabs = ['综合评估', '逐题分析', '知识诊断', '改进计划']
+export const reportTabs = ['综合评估', '逐题分析', '知识诊断', '改进计划']
 function Detail({report, meta, onPractice}: {report: ReportDto; meta: Meta; onPractice: Practice}) {
   const [tab, setTab] = useState(0)
   const topics = practiceTopics(report)
@@ -260,7 +253,7 @@ function Detail({report, meta, onPractice}: {report: ReportDto; meta: Meta; onPr
     <header className="reports-header">
       <div><div className="reports-caption">面试评估报告</div>
         <h1 className="page-h1">{report.positionName}</h1>
-        <div className="reports-caption">{sessionInfo(report)} · {localDate.format(new Date(report.date))}</div>
+        <div className="reports-caption">{sessionInfo(report)} · {reportDateFormat.format(new Date(report.date))}</div>
         <div className="reports-caption">{scenario(report, meta)}</div>
       </div>
       <div className="reports-action no-print">
@@ -269,10 +262,10 @@ function Detail({report, meta, onPractice}: {report: ReportDto; meta: Meta; onPr
       </div>
     </header>
     <nav className="tabs-inline no-print" aria-label="评估报告章节">
-      {tabs.map((label, i) => <button key={label} className={`tab-btn ${tab === i ? 'active' : ''}`} aria-pressed={tab === i} onClick={() => setTab(i)}>{label}</button>)}
+      {reportTabs.map((label, i) => <button key={label} className={`tab-btn ${tab === i ? 'active' : ''}`} aria-pressed={tab === i} onClick={() => setTab(i)}>{label}</button>)}
     </nav>
-    {sections.map((section,i) => <section key={tabs[i]} className={`reports-sections ${tab === i ? '' : 'reports-print-only'}`} aria-label={tabs[i]}>
-      <h2 className="reports-print-only">{tabs[i]}</h2>{section}
+    {sections.map((section,i) => <section key={reportTabs[i]} className={`reports-sections ${tab === i ? '' : 'reports-print-only'}`} aria-label={reportTabs[i]}>
+      <h2 className="reports-print-only">{reportTabs[i]}</h2>{section}
     </section>)}
   </>
 }
@@ -282,11 +275,11 @@ function markdownText(text: string) {
   return text.replace(/[\\`*_{}[\]()<>!#|~]/g, '\\$&').replace(/\r?\n/g, '  \n  ')
 }
 
-function downloadReport(report: ReportDto, meta: Meta) {
+export function downloadReport(report: ReportDto, meta: Meta) {
   const list = (items: string[]) => items.length ? items.map(item => `- ${markdownText(item)}`).join('\n') : '暂无相关记录'
   const lines = [
     '# InterviewLab 面试评估报告', markdownText(report.positionName),
-    `${localDate.format(new Date(report.date))} · ${sessionInfo(report)}`, markdownText(scenario(report, meta)),
+    `${reportDateFormat.format(new Date(report.date))} · ${sessionInfo(report)}`, markdownText(scenario(report, meta)),
     '## 综合评估', `综合评分 ${report.overallScore} / 100 · 评级 ${markdownText(report.grade)} · ${sourceNames[report.summarySource]}总结`,
     dimensionsText(report.dimensions), '### 本场亮点', list(report.highlights), '## 逐题分析'
   ]

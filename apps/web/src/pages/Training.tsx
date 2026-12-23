@@ -2,14 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   ChevronRight,
   CodeXml,
   MessageCircle,
   Search,
   Shuffle,
   Target,
-  Users,
 } from 'lucide-react'
 import type {
   Citation,
@@ -33,20 +31,16 @@ type PracticeProps = TrainingProps & {
   onSelect: (next: PracticeId | null) => void
 }
 export const practiceOptions = {
-  topic: {
-    icon: BookOpen,
-    title: '知识点专项',
-    description: '从目标岗位的题库选一道题，拆解知识点与评分要点。',
-  },
-  weak: { icon: Target, title: '薄弱项训练', description: '复习历史面试中的低分题，针对反馈重新作答。' },
+  weak: { tag: '定向补强', hint: '从历史低分题开始', icon: Target, title: '薄弱项训练', description: '复习历史面试中的低分题，针对反馈重新作答。' },
   project: {
+    tag: '生成式 AI',
+    hint: '结合项目经历动态追问',
     icon: CodeXml,
     title: '项目深挖',
     description: '结合项目经历，练习介绍技术选型、难点与解决方案。',
   },
-  behavior: { icon: Users, title: '行为面试', description: '用 STAR 结构讲清技术分歧与团队协作经历。' },
-  random: { icon: Shuffle, title: '随机刷题', description: '从目标岗位的题库随机抽取一道面试题。' },
-  free: { icon: MessageCircle, title: '自由训练', description: '输入想练习的面试问题，作答后获取教练反馈。' },
+  random: { tag: '连续刷题', hint: '按岗位随机抽取', icon: Shuffle, title: '随机刷题', description: '随机抽取岗位题目，查看反馈后可直接练习下一道。' },
+  free: { tag: '自定义题', hint: '自己填写面试题', icon: MessageCircle, title: '自由训练', description: '输入想练习的面试问题，作答后获取教练反馈。' },
 }
 
 export type PracticeId = keyof typeof practiceOptions
@@ -107,6 +101,7 @@ export function Practice({ meta, profile, busy, onStart, active: practice, onSel
     onStart({
       positionId,
       practice,
+      questionMode: practice === 'project' ? 'ai' : 'bank',
       questionId,
       mode: 'coaching',
       interviewerId: 'coach',
@@ -118,24 +113,32 @@ export function Practice({ meta, profile, busy, onStart, active: practice, onSel
     })
   }
   return (
-    <div className="page-container">
+    <div className="page-container wide">
       <h1 className="page-h1">
         {practice ? <button type="button" className="practice-heading-link" onClick={() => onSelect(null)}>专项练习</button> : '专项练习'}
       </h1>
       <p className="page-subtitle">{practice ? practiceOptions[practice].description : '选择一个场景，逐题练习并获得实时指导。'}</p>
       {!practice ? (
-        <div className="grid-2">
-          {(Object.keys(practiceOptions) as PracticeId[]).map((id) => {
-            const { icon: Icon, title, description } = practiceOptions[id]
-            return (
-              <button key={id} className="mode-entry-card" onClick={() => onSelect(id)}>
-                <Icon className="icon" />
-                <span className="mode-entry-head">{title}</span>
-                <span className="mode-entry-sub">{description}</span>
+        <>
+          <section className="card practice-role-bar" aria-label="目标岗位">
+            <strong>目标岗位</strong>
+            <div className="segmented">
+              {Object.values(meta.positions).map(pos => <button key={pos.id} aria-pressed={positionId === pos.id}
+                className={positionId === pos.id ? 'seg-btn selected' : 'seg-btn'} onClick={() => setPosition(pos.id)}>{pos.shortName}</button>)}
+            </div>
+            <div className="topic-tags">{meta.positions[positionId]?.coreStack.slice(0,4).map(tag => <span key={tag} className="pill">{tag}</span>)}</div>
+          </section>
+          <div className="practice-grid">
+            {(Object.keys(practiceOptions) as PracticeId[]).map(id => {
+              const { icon: Icon, title, description, tag, hint } = practiceOptions[id]
+              return <button key={id} className="card practice-card" onClick={() => onSelect(id)}>
+                <span className="practice-card-top"><span className="practice-icon-badge"><Icon size={22}/></span><span className="pill">{tag}</span></span>
+                <strong>{title}</strong><span className="mode-entry-sub">{description}</span>
+                <span className="practice-card-foot"><span>{hint}</span><b>开始训练 <ArrowRight className="icon" /></b></span>
               </button>
-            )
-          })}
-        </div>
+            })}
+          </div>
+        </>
       ) : (
         <>
           <div className="practice-sub-bar">
@@ -148,6 +151,8 @@ export function Practice({ meta, profile, busy, onStart, active: practice, onSel
           <div className="card">
             <PositionSelect meta={meta} value={positionId} onSelect={setPosition} />
             <Interaction value={interaction} onSelect={setInteraction} />
+            {practice === 'project' && <p>AI 会结合你的项目经历动态提问，根据回答判断是否继续深挖。</p>}
+            {practice === 'random' && <p>查看评分后，点击「随机下一道」继续刷题。结束时可查看本次练习的汇总报告。</p>}
             {practice === 'project' && <ProjectField value={projectSummary} onChange={setProject} />}
             {practice === 'free' && (
               <label className="field-group form-field">
@@ -161,14 +166,7 @@ export function Practice({ meta, profile, busy, onStart, active: practice, onSel
                 />
               </label>
             )}
-            {practice === 'topic' ? (
-              <Library
-                key={positionId}
-                positionId={positionId}
-                tab="questions"
-                onPractice={(_, id) => begin(id)}
-              />
-            ) : practice === 'weak' ? (
+            {practice === 'weak' ? (
               <WeakTopics key={positionId} positionId={positionId} begin={begin} />
             ) : (
               <button
