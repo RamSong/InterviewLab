@@ -155,6 +155,15 @@ docs            架构、接口、工程、主题、知识库与协作文档
 | [主题开发](docs/THEMING.md) | 三套主题、懒加载、专业 / 默认模式与头像 |
 | [知识库维护](docs/KNOWLEDGE.md) | 岗位文件结构、阶段分类与校验规则 |
 | [团队协作](docs/CONTRIBUTING.md) | 分支、提交流程、自动化检查与工具分支 |
+| [提交说明](docs/SUBMISSION.md) | 验收材料索引（源代码、本地知识库与工程文档路径） |
+
+### 📦 提交材料路径
+
+| 编号 | 材料类别 | 仓库路径 |
+| :--- | :--- | :--- |
+| ① | **项目源代码** | `apps/web/`、`apps/server/`、`packages/shared/`、`scripts/` 及根目录配置文件（`package.json`、`pnpm-lock.yaml`、`.env.example` 等） |
+| ② | **本地知识库资料** | `knowledge/`（含 `index.json`、`interviewers.json`、`strategies.json` 及 `positions/*.json`） |
+| ③ | **工程开发过程文档及相关材料** | `docs/`（架构、接口、工程、主题、知识库、协作、优化记录与截图）、`AGENTS.md`、`.github/workflows/`、`README.md` |
 
 ---
 
